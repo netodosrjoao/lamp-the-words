@@ -1,0 +1,212 @@
+// Live preview for Markdown in CodeMirror 6: styles the text as rendered and
+// hides the Markdown syntax, except on the lines touched by the selection so
+// that vim motions always operate on visible characters.
+
+import { syntaxTree } from '@codemirror/language';
+import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view';
+
+class BulletWidget extends WidgetType {
+  eq() {
+    return true;
+  }
+  toDOM() {
+    const span = document.createElement('span');
+    span.className = 'cm-lp-bullet';
+    span.textContent = '•';
+    return span;
+  }
+}
+
+class RuleWidget extends WidgetType {
+  eq() {
+    return true;
+  }
+  toDOM() {
+    const span = document.createElement('span');
+    span.className = 'cm-lp-rule';
+    return span;
+  }
+}
+
+const hidden = Decoration.replace({});
+const bullet = Decoration.replace({ widget: new BulletWidget() });
+const rule = Decoration.replace({ widget: new RuleWidget() });
+const syntaxMark = Decoration.mark({ class: 'cm-lp-syntax' });
+
+const INLINE_STYLES = {
+  StrongEmphasis: Decoration.mark({ class: 'cm-lp-strong' }),
+  Emphasis: Decoration.mark({ class: 'cm-lp-em' }),
+  Strikethrough: Decoration.mark({ class: 'cm-lp-strike' }),
+  InlineCode: Decoration.mark({ class: 'cm-lp-code' }),
+  Link: Decoration.mark({ class: 'cm-lp-link' }),
+};
+
+// Syntax markers hidden on inactive lines; parent restricts where they apply.
+const HIDDEN_MARKS = {
+  EmphasisMark: null,
+  StrikethroughMark: null,
+  CodeMark: 'InlineCode',
+};
+
+/** Line numbers covered by any selection range (all lines in a visual selection). */
+function activeLines(state) {
+  const lines = new Set();
+  for (const range of state.selection.ranges) {
+    const first = state.doc.lineAt(range.from).number;
+    const last = state.doc.lineAt(range.to).number;
+    for (let n = first; n <= last; n++) lines.add(n);
+  }
+  return lines;
+}
+
+function buildDecorations(view) {
+  const { state } = view;
+  const active = activeLines(state);
+  const isActive = (pos) => active.has(state.doc.lineAt(pos).number);
+  const decorations = [];
+
+  const addLineClass = (from, to, className) => {
+    const deco = Decoration.line({ class: className });
+    for (let pos = from; pos <= to; ) {
+      const line = state.doc.lineAt(pos);
+      decorations.push(deco.range(line.from));
+      pos = line.to + 1;
+    }
+  };
+
+  // Hides [from, to) on inactive lines; on the active line, dims it instead.
+  const conceal = (from, to) => {
+    if (from >= to) return;
+    decorations.push((isActive(from) ? syntaxMark : hidden).range(from, to));
+  };
+
+  // Includes the space that follows a block marker such as "# " or "> ".
+  const withTrailingSpace = (to) => (state.doc.sliceString(to, to + 1) === ' ' ? to + 1 : to);
+
+  for (const { from, to } of view.visibleRanges) {
+    syntaxTree(state).iterate({
+      from,
+      to,
+      enter(node) {
+        const name = node.name;
+
+        const heading = /^ATXHeading(\d)$/.exec(name);
+        if (heading) {
+          addLineClass(node.from, node.to, `cm-lp-h${heading[1]}`);
+          return;
+        }
+
+        switch (name) {
+          case 'HeaderMark':
+            if (node.node.parent?.name.startsWith('ATXHeading')) {
+              conceal(node.from, withTrailingSpace(node.to));
+            }
+            return;
+          case 'Blockquote':
+            addLineClass(node.from, node.to, 'cm-lp-quote');
+            return;
+          case 'QuoteMark':
+            conceal(node.from, withTrailingSpace(node.to));
+            return;
+          case 'FencedCode':
+          case 'CodeBlock':
+            addLineClass(node.from, node.to, 'cm-lp-code-block');
+            return false; // Leave code contents untouched.
+          case 'ListMark':
+            if (node.node.parent?.parent?.name === 'BulletList') {
+              if (isActive(node.from)) decorations.push(syntaxMark.range(node.from, node.to));
+              else decorations.push(bullet.range(node.from, node.to));
+            }
+            return;
+          case 'HorizontalRule':
+            if (!isActive(node.from)) decorations.push(rule.range(node.from, node.to));
+            return;
+          case 'Link':
+            decorations.push(INLINE_STYLES.Link.range(node.from, node.to));
+            concealLinkSyntax(node.node, conceal);
+            return;
+        }
+
+        if (name in INLINE_STYLES) {
+          decorations.push(INLINE_STYLES[name].range(node.from, node.to));
+        }
+        if (name in HIDDEN_MARKS) {
+          const requiredParent = HIDDEN_MARKS[name];
+          if (!requiredParent || node.node.parent?.name === requiredParent) {
+            conceal(node.from, node.to);
+          }
+        }
+      },
+    });
+  }
+
+  return Decoration.set(decorations, true);
+}
+
+/** Hides "[" and everything from "](" to the closing ")" of an inline link. */
+function concealLinkSyntax(link, conceal) {
+  const marks = [];
+  for (let child = link.firstChild; child; child = child.nextSibling) {
+    if (child.name === 'LinkMark') marks.push(child);
+  }
+  // Inline links have four marks: [ ] ( ). Reference/autolinks are left as is.
+  if (marks.length < 4) return;
+  conceal(marks[0].from, marks[0].to);
+  conceal(marks[1].from, link.to);
+}
+
+const livePreviewPlugin = ViewPlugin.fromClass(
+  class {
+    constructor(view) {
+      this.decorations = buildDecorations(view);
+    }
+    update(update) {
+      if (
+        update.docChanged ||
+        update.viewportChanged ||
+        update.selectionSet ||
+        syntaxTree(update.startState) !== syntaxTree(update.state)
+      ) {
+        this.decorations = buildDecorations(update.view);
+      }
+    }
+  },
+  { decorations: (plugin) => plugin.decorations },
+);
+
+const mono = "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace";
+
+const livePreviewTheme = EditorView.theme({
+  '.cm-lp-h1': { fontSize: '2em', fontWeight: '700', lineHeight: '1.3' },
+  '.cm-lp-h2': { fontSize: '1.6em', fontWeight: '700', lineHeight: '1.3' },
+  '.cm-lp-h3': { fontSize: '1.3em', fontWeight: '700' },
+  '.cm-lp-h4, .cm-lp-h5, .cm-lp-h6': { fontSize: '1.1em', fontWeight: '700' },
+  '.cm-lp-strong': { fontWeight: '700' },
+  '.cm-lp-em': { fontStyle: 'italic' },
+  '.cm-lp-strike': { textDecoration: 'line-through' },
+  '.cm-lp-code': {
+    fontFamily: mono,
+    fontSize: '0.9em',
+    background: '#f1f1f1',
+    borderRadius: '3px',
+    padding: '0 0.2em',
+  },
+  '.cm-lp-link': { color: '#1a5fb4', textDecoration: 'underline' },
+  '.cm-lp-quote': {
+    borderLeft: '3px solid #ccc',
+    paddingLeft: '1em !important',
+    color: '#555',
+    fontStyle: 'italic',
+  },
+  '.cm-lp-code-block': { fontFamily: mono, fontSize: '0.9em', background: '#f6f6f6' },
+  '.cm-lp-bullet': { color: '#555' },
+  '.cm-lp-rule': {
+    display: 'inline-block',
+    width: '100%',
+    verticalAlign: 'middle',
+    borderTop: '1px solid #ccc',
+  },
+  '.cm-lp-syntax': { color: '#aaa' },
+});
+
+export const livePreview = [livePreviewPlugin, livePreviewTheme];

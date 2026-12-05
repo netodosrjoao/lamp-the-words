@@ -2,10 +2,10 @@
 
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
-import { defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { drawSelection, EditorView, keymap } from '@codemirror/view';
 import { Vim, vim } from '@replit/codemirror-vim';
+import { livePreview } from './live-preview.js';
 
 // Move by visual (wrapped) lines, which suits long prose paragraphs.
 for (const mode of ['normal', 'visual']) {
@@ -17,8 +17,9 @@ const theme = EditorView.theme({
   '&': { height: '100%', fontSize: '1rem' },
   '&.cm-focused': { outline: 'none' },
   '.cm-scroller': {
-    fontFamily: "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace",
-    lineHeight: '1.6',
+    fontFamily: "Charter, 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif",
+    fontSize: '1.125rem',
+    lineHeight: '1.7',
   },
   '.cm-content': { padding: '1.5rem', maxWidth: '48rem' },
 });
@@ -47,7 +48,7 @@ export function createEditor(parent, { onChange, commands }) {
     drawSelection(),
     EditorView.lineWrapping,
     markdown({ base: markdownLanguage }),
-    syntaxHighlighting(defaultHighlightStyle),
+    livePreview,
     keymap.of([...defaultKeymap, ...historyKeymap]),
     theme,
     EditorView.updateListener.of((update) => {
