@@ -39,6 +39,19 @@ run dir="" image=(image + ":latest"):
 build-release:
     podman build --target release -t localhost/lamp-the-words .
 
+# Bump the version, commit and tag on main (then push to publish), e.g. `just release 0.2.0`
+release version:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ "$(git branch --show-current)" != main ]; then echo "error: release from main" >&2; exit 1; fi
+    if [ -n "$(git status --porcelain)" ]; then echo "error: working tree not clean" >&2; exit 1; fi
+    podman compose run --rm --no-deps app npm run check
+    podman compose run --rm --no-deps app npm version --no-git-tag-version --allow-same-version "$1"
+    # Nothing to commit when package.json already has this version (e.g. the first release).
+    git diff --quiet || git commit -q -am "chore: release v$1"
+    git tag -a "v$1" -m "v$1"
+    echo "Tagged v$1. Publish with: git push origin main v$1"
+
 # Resolve the docs directory: argument, then $DOCS_DIR, then ./docs (created)
 [private]
 _docs-dir dir="":
