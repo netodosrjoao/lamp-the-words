@@ -1,4 +1,4 @@
-// Client for the docs API served by server/index.js (proxied by Vite under /api).
+// Client for the docs API (server/app.js), served under /api.
 
 export class ConflictError extends Error {
   constructor(message) {
@@ -7,8 +7,7 @@ export class ConflictError extends Error {
   }
 }
 
-const fileUrl = (filePath) =>
-  `/api/files/${filePath.split('/').map(encodeURIComponent).join('/')}`;
+const fileUrl = (filePath) => `/api/files/${filePath.split('/').map(encodeURIComponent).join('/')}`;
 
 async function request(url, options) {
   const response = await fetch(url, options);

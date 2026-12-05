@@ -3,9 +3,8 @@
 //   j/k move · gg/G first/last · l/Enter open file or expand folder
 //   h collapse folder or go to parent · a new file · r reload · q/Esc close
 
-const MARKDOWN_EXTENSION = /\.(md|markdown)$/i;
-
-const parentOf = (path) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
+import { closeOnBackdropClick } from './dialogs.js';
+import { parentOf, toMarkdownPath } from './paths.js';
 
 /** Builds a nested tree: { dirs: Map<name, node>, files: string[] (paths) }. */
 function buildTree(paths) {
@@ -21,13 +20,6 @@ function buildTree(paths) {
     node.files.push(filePath);
   }
   return root;
-}
-
-/** Normalizes a typed name into a Markdown path, or returns null if invalid. */
-function toMarkdownPath(input) {
-  const cleaned = input.trim().replace(/^\/+/, '');
-  if (!cleaned || cleaned.endsWith('/')) return null;
-  return MARKDOWN_EXTENSION.test(cleaned) ? cleaned : `${cleaned}.md`;
 }
 
 export class FileBrowser {
@@ -63,9 +55,7 @@ export class FileBrowser {
         this.hideCreate();
       }
     });
-    dialog.addEventListener('click', (event) => {
-      if (event.target === dialog) dialog.close(); // Backdrop click.
-    });
+    closeOnBackdropClick(dialog);
     this.form.addEventListener('submit', (event) => {
       event.preventDefault();
       this.submitCreate();

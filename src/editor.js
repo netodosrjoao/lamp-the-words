@@ -89,6 +89,8 @@ const imageFiles = (transfer) =>
  * @param {(files: File[], pos: number, source: 'paste' | 'drop') => void} options.onImageFiles
  *   Called when images are pasted or dropped; `pos` is where to insert them.
  */
+// Note: ex commands and vim mappings are global to the vim engine, so this is
+// meant to be called once per page.
 export function createEditor(
   parent,
   { onChange, commands, statusBar, resolveImageUrl, onImageFiles },
@@ -139,7 +141,8 @@ export function createEditor(
   const view = new EditorView({ parent, state: EditorState.create({ extensions }) });
 
   return {
-    getContent: () => view.state.doc.toString(),
+    /** Current document as an immutable CodeMirror Text (cheap to keep and compare). */
+    getDoc: () => view.state.doc,
     /** Replaces the document with a fresh state, so undo history starts clean. */
     setContent(content) {
       view.setState(EditorState.create({ doc: content, extensions }));
@@ -148,7 +151,10 @@ export function createEditor(
     /** Inserts text at `pos` (clamped to the document) and puts the cursor after it. */
     insertAt(pos, text) {
       const at = Math.min(pos, view.state.doc.length);
-      view.dispatch({ changes: { from: at, insert: text }, selection: { anchor: at + text.length } });
+      view.dispatch({
+        changes: { from: at, insert: text },
+        selection: { anchor: at + text.length },
+      });
     },
     /** Re-measures layout after font or size changes made outside CodeMirror. */
     refresh: () => view.requestMeasure(),

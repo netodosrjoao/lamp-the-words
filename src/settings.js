@@ -25,7 +25,7 @@ const FONT_STACKS = {
   mono: "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace",
 };
 
-// Read by the inline script in index.html before first paint; keep in sync.
+// Read by public/theme-init.js before first paint; keep in sync.
 const CACHE_KEY = 'writing.appearance';
 
 const clamp = (value, { min, max }, fallback) => {
@@ -40,8 +40,7 @@ export function sanitize(raw = {}) {
     textWidth: Math.round(clamp(raw.textWidth, LIMITS.textWidth, DEFAULTS.textWidth)),
     fontSize: Math.round(clamp(raw.fontSize, LIMITS.fontSize, DEFAULTS.fontSize)),
     fontFamily: raw.fontFamily in FONT_STACKS ? raw.fontFamily : DEFAULTS.fontFamily,
-    lineHeight:
-      Math.round(clamp(raw.lineHeight, LIMITS.lineHeight, DEFAULTS.lineHeight) * 10) / 10,
+    lineHeight: Math.round(clamp(raw.lineHeight, LIMITS.lineHeight, DEFAULTS.lineHeight) * 10) / 10,
   };
 }
 

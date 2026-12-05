@@ -1,6 +1,7 @@
 import { ConflictError, createFile, listFiles, readFile, saveFile, uploadImage } from './api.js';
 import { createEditor } from './editor.js';
 import { FileBrowser } from './file-browser.js';
+import { resolveImageUrl, timestampName, today, toMarkdownPath } from './paths.js';
 import { SettingsDialog } from './settings-dialog.js';
 import { applySettings, DEFAULTS, fetchSettings } from './settings.js';
 
@@ -14,7 +15,7 @@ const startMessage = document.querySelector('#start-message');
 
 const editor = createEditor(document.querySelector('#editor'), {
   statusBar: document.querySelector('#status-bar'),
-  resolveImageUrl: (src) => resolveImageUrl(src),
+  resolveImageUrl: (src) => resolveImageUrl(src, current?.path),
   onImageFiles: (files, pos, source) => insertImages(files, pos, source),
   onChange: () => updateStatusBar(),
   commands: {
@@ -22,7 +23,11 @@ const editor = createEditor(document.querySelector('#editor'), {
     writeQuit: async () => {
       if (await save()) closeFile();
     },
-    edit: (path) => (path ? openFile(path) : setStatus('Uso: :e <caminho>', 'error')),
+    edit: (input) => {
+      const path = toMarkdownPath(input);
+      if (path) openFile(path);
+      else setStatus('Uso: :e <caminho>', 'error');
+    },
     quit: () => closeFile(),
     explore: () => showFileBrowser(),
     settings: () => settingsDialog.show(),
@@ -43,9 +48,11 @@ const fileBrowser = new FileBrowser(fileBrowserDialog, {
 
 /** @type {CurrentDocument | null} */
 let current = null;
-let savedContent = '';
+// Document as last loaded or saved. Comparing CodeMirror Text objects avoids
+// serializing the whole document on every keystroke.
+let savedDoc = null;
 
-const isDirty = () => current !== null && editor.getContent() !== savedContent;
+const isDirty = () => current !== null && !editor.getDoc().eq(savedDoc);
 
 /** Shows a message in the status bar (editor) or below the shortcuts (start page). */
 function setStatus(message, kind = 'info') {
@@ -61,8 +68,8 @@ const isStartView = () => document.body.dataset.view === 'start';
 
 function showStartPage() {
   current = null;
-  savedContent = '';
   editor.setContent('');
+  savedDoc = editor.getDoc();
   document.body.dataset.view = 'start';
   updateStatusBar();
   setStatus('');
@@ -80,7 +87,9 @@ function restoreFocus() {
 }
 
 function updateStatusBar() {
-  fileName.textContent = current ? `${isDirty() ? '● ' : ''}${current.path}` : 'Nenhum arquivo aberto';
+  fileName.textContent = current
+    ? `${isDirty() ? '● ' : ''}${current.path}`
+    : 'Nenhum arquivo aberto';
   saveButton.disabled = !isDirty();
 }
 
@@ -106,31 +115,6 @@ async function loadInitialSettings() {
   }
 }
 
-/**
- * Resolves an image source from the document: absolute URLs (http:, data:)
- * pass through; "/x.png" is relative to /docs; anything else is relative to
- * the current document's folder, like in any Markdown viewer.
- */
-function resolveImageUrl(src) {
-  if (/^[a-z][a-z0-9+.-]*:/i.test(src)) return src;
-  const folder = current ? current.path.slice(0, current.path.lastIndexOf('/') + 1) : '';
-  const { pathname } = new URL(src, `http://docs/${folder}`);
-  return `/api/raw${pathname}`;
-}
-
-const pad = (number) => String(number).padStart(2, '0');
-
-/** Local date as yyyy-mm-dd. */
-function today(now = new Date()) {
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
-/** Clipboard images are always "image.png", so pasted ones get a timestamp name. */
-function timestampName() {
-  const now = new Date();
-  return `${today(now)}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-}
-
 async function insertImages(files, pos, source) {
   if (!current) {
     setStatus('Abra um arquivo antes de inserir imagens.', 'error');
@@ -141,6 +125,7 @@ async function insertImages(files, pos, source) {
   try {
     const links = [];
     for (const file of files) {
+      // Clipboard images are always "image.png", so pasted ones get a timestamp.
       const name = source === 'paste' ? timestampName() : file.name;
       const { relative } = await uploadImage(documentPath, file, name);
       links.push(`![](${relative})`);
@@ -164,10 +149,10 @@ function showFileBrowser() {
 
 function loadDocument({ path, content, mtimeMs }) {
   current = { path, mtimeMs };
-  savedContent = content;
   // Show the editor before filling it, so CodeMirror measures a visible layout.
   document.body.dataset.view = 'editor';
   editor.setContent(content);
+  savedDoc = editor.getDoc();
   editor.refresh();
   updateStatusBar();
   setStatus('');
@@ -190,7 +175,7 @@ async function createAndOpen(path) {
   try {
     loadDocument(await createFile(path));
   } catch (error) {
-    if (error instanceof ConflictError) throw new Error(`Já existe: ${path}`);
+    if (error instanceof ConflictError) throw new Error(`Já existe: ${path}`, { cause: error });
     throw error;
   }
 }
@@ -216,11 +201,11 @@ async function openToday() {
 async function save() {
   if (!current) return false;
   if (!isDirty()) return true;
-  const content = editor.getContent();
+  const doc = editor.getDoc();
   try {
-    const { mtimeMs } = await saveFile(current.path, content, current.mtimeMs);
+    const { mtimeMs } = await saveFile(current.path, doc.toString(), current.mtimeMs);
     current.mtimeMs = mtimeMs;
-    savedContent = content;
+    savedDoc = doc;
     updateStatusBar();
     setStatus(`Salvo às ${new Date().toLocaleTimeString()}`);
     return true;

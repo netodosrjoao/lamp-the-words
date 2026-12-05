@@ -100,7 +100,7 @@ function buildDecorations(view, resolveImageUrl) {
 
   const addLineClass = (from, to, className) => {
     const deco = Decoration.line({ class: className });
-    for (let pos = from; pos <= to; ) {
+    for (let pos = from; pos <= to;) {
       const line = state.doc.lineAt(pos);
       decorations.push(deco.range(line.from));
       pos = line.to + 1;

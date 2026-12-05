@@ -1,5 +1,6 @@
 // Settings modal: every change is applied immediately and saved (debounced).
 
+import { closeOnBackdropClick } from './dialogs.js';
 import { DEFAULTS, LIMITS, applySettings, sanitize, saveSettings } from './settings.js';
 
 const FORMATTERS = {
@@ -34,9 +35,7 @@ export class SettingsDialog {
       this.fillForm();
     });
     dialog.querySelector('[data-action="close"]').addEventListener('click', () => dialog.close());
-    dialog.addEventListener('click', (event) => {
-      if (event.target === dialog) dialog.close(); // Backdrop click.
-    });
+    closeOnBackdropClick(dialog);
   }
 
   show() {

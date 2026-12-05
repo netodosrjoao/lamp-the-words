@@ -4,27 +4,22 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Writing</title>
-    <script>
-      // Apply cached appearance before first paint (see src/settings.js).
-      try {
-        const cached = JSON.parse(localStorage.getItem('writing.appearance'));
-        if (cached) {
-          for (const [name, value] of Object.entries(cached.vars)) {
-            document.documentElement.style.setProperty(name, value);
-          }
-          document.documentElement.dataset.theme = cached.theme;
-        }
-      } catch {}
-    </script>
+    <script src="/theme-init.js"></script>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body data-view="start">
     <main id="start" class="start-page" tabindex="-1" aria-labelledby="start-title">
       <h1 id="start-title">Writing</h1>
       <ul class="start-actions">
-        <li><button type="button" data-key="n"><kbd>n</kbd> novo arquivo de hoje</button></li>
-        <li><button type="button" data-key="e"><kbd>e</kbd> explorador de arquivos</button></li>
-        <li><button type="button" data-key="s"><kbd>s</kbd> configurações</button></li>
+        <li>
+          <button type="button" data-key="n"><kbd>n</kbd> novo arquivo de hoje</button>
+        </li>
+        <li>
+          <button type="button" data-key="e"><kbd>e</kbd> explorador de arquivos</button>
+        </li>
+        <li>
+          <button type="button" data-key="s"><kbd>s</kbd> configurações</button>
+        </li>
       </ul>
       <p id="start-message" class="start-message" role="status"></p>
     </main>
@@ -38,21 +33,36 @@
       <div class="actions">
         <button type="button" id="files-button" title="Arquivos">Arquivos</button>
         <button type="button" id="save-button" title="Salvar (Ctrl+S, :w)" disabled>Salvar</button>
-        <button type="button" id="settings-button" title="Configurações (:settings)" aria-label="Configurações">⚙</button>
+        <button
+          type="button"
+          id="settings-button"
+          title="Configurações (:settings)"
+          aria-label="Configurações"
+        >
+          ⚙
+        </button>
       </div>
     </div>
 
     <dialog id="file-browser" class="file-browser" aria-label="Arquivos">
       <header class="file-browser-header">
         <span>/docs</span>
-        <span class="file-browser-hint">j/k mover · l abrir · h voltar · a novo · r recarregar · q fechar</span>
+        <span class="file-browser-hint"
+          >j/k mover · l abrir · h voltar · a novo · r recarregar · q fechar</span
+        >
       </header>
       <ul class="file-list" role="listbox" tabindex="-1"></ul>
       <p class="file-message" role="status" hidden></p>
       <form class="file-create" hidden>
         <label>
           Novo arquivo:
-          <input type="text" name="path" autocomplete="off" spellcheck="false" placeholder="pasta/nome.md" />
+          <input
+            type="text"
+            name="path"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="pasta/nome.md"
+          />
         </label>
       </form>
     </dialog>
