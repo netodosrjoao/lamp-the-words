@@ -22,7 +22,7 @@ const IGNORED_DIRECTORIES = new Set(['node_modules']);
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
 const FILES_PREFIX = '/api/files';
 const SETTINGS_PATH = '/api/settings';
-const SETTINGS_FILE = path.join(process.env.CONFIG_DIR ?? '/config', 'settings.json');
+const SETTINGS_FILE = path.join(process.env.SETTINGS_ROOT ?? '/config', 'settings.json');
 
 class HttpError extends Error {
   constructor(status, message) {
