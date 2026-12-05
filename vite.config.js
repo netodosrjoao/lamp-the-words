@@ -7,7 +7,23 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
-      '/api': process.env.API_URL ?? 'http://localhost:3000',
+      // Keep the browser's Host header: the API checks it (and Origin) to
+      // refuse DNS rebinding and cross-site requests.
+      '/api': { target: process.env.API_URL ?? 'http://localhost:3000', changeOrigin: false },
+    },
+  },
+  build: {
+    rolldownOptions: {
+      output: {
+        // Third-party code changes less often than the app: separate chunks
+        // let browsers keep them cached across releases.
+        codeSplitting: {
+          groups: [
+            { name: 'vim', test: /node_modules[\\/]@replit/ },
+            { name: 'codemirror', test: /node_modules/ },
+          ],
+        },
+      },
     },
   },
 });
