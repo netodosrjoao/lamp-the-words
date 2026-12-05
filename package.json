@@ -1,7 +1,12 @@
 {
-  "name": "writing",
+  "name": "lamp-the-words",
   "version": "0.1.0",
-  "description": "A minimal page for writing Markdown texts.",
+  "description": "A minimal, vim-driven page for writing Markdown texts.",
+  "license": "GPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/netodosrjoao/lamp-the-words.git"
+  },
   "private": true,
   "type": "module",
   "engines": {

@@ -2,7 +2,7 @@
 // with default styles while settings load. Loaded as a blocking classic script
 // from <head>; the cache is written by applySettings() in src/settings.js.
 try {
-  const cached = JSON.parse(localStorage.getItem('writing.appearance'));
+  const cached = JSON.parse(localStorage.getItem('lamp-the-words.appearance'));
   if (cached) {
     for (const [name, value] of Object.entries(cached.vars)) {
       document.documentElement.style.setProperty(name, value);

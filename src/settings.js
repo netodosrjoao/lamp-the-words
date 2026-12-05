@@ -26,7 +26,7 @@ const FONT_STACKS = {
 };
 
 // Read by public/theme-init.js before first paint; keep in sync.
-const CACHE_KEY = 'writing.appearance';
+const CACHE_KEY = 'lamp-the-words.appearance';
 
 const clamp = (value, { min, max }, fallback) => {
   const number = Number(value);

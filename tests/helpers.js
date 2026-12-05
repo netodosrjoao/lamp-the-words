@@ -5,15 +5,15 @@ import path from 'node:path';
 import { createApp } from '../server/app.js';
 
 /** Starts the API on a random port over fresh temporary docs/config folders. */
-export async function startServer() {
-  const base = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'writing-test-')));
+export async function startServer({ staticRoot } = {}) {
+  const base = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'lamp-test-')));
   const docs = path.join(base, 'docs');
   const config = path.join(base, 'config');
   const outside = path.join(base, 'outside');
   await Promise.all([docs, config, outside].map((dir) => fs.mkdir(dir)));
 
   const server = createServer(
-    createApp({ docsRoot: docs, settingsFile: path.join(config, 'settings.json') }),
+    createApp({ docsRoot: docs, settingsFile: path.join(config, 'settings.json'), staticRoot }),
   );
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
