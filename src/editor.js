@@ -71,6 +71,7 @@ const imageFiles = (transfer) =>
 /**
  * @typedef {object} ExCommands Handlers for the app-level `:` commands.
  * @property {() => void} write  `:w`
+ * @property {() => void} writeQuit  `:wq`
  * @property {(path: string) => void} edit  `:e <path>`
  * @property {() => void} quit  `:q`
  * @property {() => void} explore  `:Ex` and `-`
@@ -93,7 +94,7 @@ export function createEditor(
   { onChange, commands, statusBar, resolveImageUrl, onImageFiles },
 ) {
   Vim.defineEx('write', 'w', () => commands.write());
-  Vim.defineEx('wq', 'wq', () => commands.write());
+  Vim.defineEx('wq', 'wq', () => commands.writeQuit());
   Vim.defineEx('quit', 'q', () => commands.quit());
   Vim.defineEx('edit', 'e', (_cm, params) => commands.edit(params.argString.trim()));
   Vim.defineEx('Explore', 'Ex', () => commands.explore());

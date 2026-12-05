@@ -18,7 +18,17 @@
     </script>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
-  <body>
+  <body data-view="start">
+    <main id="start" class="start-page" tabindex="-1" aria-labelledby="start-title">
+      <h1 id="start-title">Writing</h1>
+      <ul class="start-actions">
+        <li><button type="button" data-key="n"><kbd>n</kbd> novo arquivo de hoje</button></li>
+        <li><button type="button" data-key="e"><kbd>e</kbd> explorador de arquivos</button></li>
+        <li><button type="button" data-key="s"><kbd>s</kbd> configurações</button></li>
+      </ul>
+      <p id="start-message" class="start-message" role="status"></p>
+    </main>
+
     <div id="editor" class="editor"></div>
 
     <!-- Moved into the editor's bottom panel row by src/editor.js. -->
