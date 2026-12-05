@@ -124,14 +124,8 @@ main {
   min-height: 0;
 }
 
-#editor {
+.editor {
   flex: 1;
-  border: none;
-  outline: none;
-  resize: none;
-  padding: 1.5rem;
-  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
-  font-size: 1rem;
-  line-height: 1.6;
-  white-space: pre-wrap;
+  min-width: 0;
+  overflow: hidden;
 }

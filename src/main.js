@@ -1,4 +1,5 @@
 import { ConflictError, listFiles, readFile, saveFile } from './api.js';
+import { createEditor } from './editor.js';
 import { openTextFile } from './file-access.js';
 import { markActive, renderFileTree } from './file-tree.js';
 
@@ -8,7 +9,14 @@ const openButton = document.querySelector('#open-button');
 const saveButton = document.querySelector('#save-button');
 const fileName = document.querySelector('#file-name');
 const statusText = document.querySelector('#status');
-const editor = document.querySelector('#editor');
+const editor = createEditor(document.querySelector('#editor'), {
+  onChange: () => updateHeader(),
+  commands: {
+    write: () => save(),
+    edit: (path) => (path ? openFromDirectory(path) : setStatus('Uso: :e <caminho>', 'error')),
+    quit: () => setStatus('Feche a aba do navegador para sair.'),
+  },
+});
 
 /**
  * @typedef {object} CurrentDocument
@@ -22,7 +30,7 @@ const editor = document.querySelector('#editor');
 let current = null;
 let savedContent = '';
 
-const isDirty = () => current !== null && editor.value !== savedContent;
+const isDirty = () => current !== null && editor.getContent() !== savedContent;
 
 function setStatus(message, kind = 'info') {
   statusText.textContent = message;
@@ -41,7 +49,7 @@ function confirmDiscard() {
 function loadDocument(doc, content) {
   current = doc;
   savedContent = content;
-  editor.value = content;
+  editor.setContent(content);
   markActive(fileTree, doc.source === 'directory' ? doc.path : null);
   updateHeader();
   setStatus('');
@@ -89,7 +97,7 @@ async function save() {
   }
   if (!isDirty()) return;
 
-  const content = editor.value;
+  const content = editor.getContent();
   try {
     const { mtimeMs } = await saveFile(current.path, content, current.mtimeMs);
     current.mtimeMs = mtimeMs;
@@ -106,7 +114,6 @@ async function save() {
   }
 }
 
-editor.addEventListener('input', updateHeader);
 refreshButton.addEventListener('click', refreshTree);
 openButton.addEventListener('click', openStandalone);
 saveButton.addEventListener('click', save);
