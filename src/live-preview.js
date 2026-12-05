@@ -28,6 +28,38 @@ class RuleWidget extends WidgetType {
   }
 }
 
+class ImageWidget extends WidgetType {
+  constructor(url, alt) {
+    super();
+    this.url = url;
+    this.alt = alt;
+  }
+  eq(other) {
+    return other.url === this.url && other.alt === this.alt;
+  }
+  toDOM(view) {
+    const image = document.createElement('img');
+    image.className = 'cm-lp-image';
+    image.src = this.url;
+    image.alt = this.alt;
+    // Image height is unknown until it loads; let CodeMirror re-measure.
+    image.addEventListener('load', () => view.requestMeasure());
+    image.addEventListener('error', () => {
+      const missing = document.createElement('span');
+      missing.className = 'cm-lp-image-missing';
+      missing.textContent = `Imagem não encontrada: ${this.url}`;
+      image.replaceWith(missing);
+      view.requestMeasure();
+    });
+    return image;
+  }
+  // Let clicks reach the editor, so clicking an image moves the cursor there
+  // (revealing its Markdown on that line).
+  ignoreEvent() {
+    return false;
+  }
+}
+
 const hidden = Decoration.replace({});
 const bullet = Decoration.replace({ widget: new BulletWidget() });
 const rule = Decoration.replace({ widget: new RuleWidget() });
@@ -59,7 +91,7 @@ function activeLines(state) {
   return lines;
 }
 
-function buildDecorations(view) {
+function buildDecorations(view, resolveImageUrl) {
   const { state } = view;
   const active = activeLines(state);
   const isActive = (pos) => active.has(state.doc.lineAt(pos).number);
@@ -125,6 +157,16 @@ function buildDecorations(view) {
             decorations.push(INLINE_STYLES.Link.range(node.from, node.to));
             concealLinkSyntax(node.node, conceal);
             return;
+          case 'Image': {
+            const image = readImage(node.node, state);
+            if (image && !isActive(node.from)) {
+              const widget = new ImageWidget(resolveImageUrl(image.src), image.alt);
+              decorations.push(Decoration.replace({ widget }).range(node.from, node.to));
+            } else {
+              decorations.push(syntaxMark.range(node.from, node.to));
+            }
+            return false;
+          }
         }
 
         if (name in INLINE_STYLES) {
@@ -143,6 +185,21 @@ function buildDecorations(view) {
   return Decoration.set(decorations, true);
 }
 
+/** Reads `![alt](src)`; returns null for reference-style images. */
+function readImage(node, state) {
+  const marks = [];
+  let url = null;
+  for (let child = node.firstChild; child; child = child.nextSibling) {
+    if (child.name === 'LinkMark') marks.push(child);
+    if (child.name === 'URL') url = child;
+  }
+  if (!url || marks.length < 2) return null;
+  return {
+    src: state.doc.sliceString(url.from, url.to),
+    alt: state.doc.sliceString(marks[0].to, marks[1].from),
+  };
+}
+
 /** Hides "[" and everything from "](" to the closing ")" of an inline link. */
 function concealLinkSyntax(link, conceal) {
   const marks = [];
@@ -155,24 +212,25 @@ function concealLinkSyntax(link, conceal) {
   conceal(marks[1].from, link.to);
 }
 
-const livePreviewPlugin = ViewPlugin.fromClass(
-  class {
-    constructor(view) {
-      this.decorations = buildDecorations(view);
-    }
-    update(update) {
-      if (
-        update.docChanged ||
-        update.viewportChanged ||
-        update.selectionSet ||
-        syntaxTree(update.startState) !== syntaxTree(update.state)
-      ) {
-        this.decorations = buildDecorations(update.view);
+const livePreviewPlugin = (resolveImageUrl) =>
+  ViewPlugin.fromClass(
+    class {
+      constructor(view) {
+        this.decorations = buildDecorations(view, resolveImageUrl);
       }
-    }
-  },
-  { decorations: (plugin) => plugin.decorations },
-);
+      update(update) {
+        if (
+          update.docChanged ||
+          update.viewportChanged ||
+          update.selectionSet ||
+          syntaxTree(update.startState) !== syntaxTree(update.state)
+        ) {
+          this.decorations = buildDecorations(update.view, resolveImageUrl);
+        }
+      }
+    },
+    { decorations: (plugin) => plugin.decorations },
+  );
 
 const mono = "ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace";
 
@@ -207,6 +265,25 @@ const livePreviewTheme = EditorView.theme({
     borderTop: '1px solid var(--color-border-strong)',
   },
   '.cm-lp-syntax': { color: 'var(--color-syntax)' },
+  '.cm-lp-image': {
+    display: 'block',
+    maxWidth: '100%',
+    maxHeight: '70vh',
+    margin: '0.5em auto',
+    borderRadius: '4px',
+  },
+  '.cm-lp-image-missing': {
+    color: 'var(--color-error)',
+    fontSize: '0.85em',
+    fontStyle: 'italic',
+  },
 });
 
-export const livePreview = [livePreviewPlugin, livePreviewTheme];
+/**
+ * @param {object} options
+ * @param {(src: string) => string} options.resolveImageUrl Maps an image
+ *   source as written in the document to a URL the browser can load.
+ */
+export function livePreview({ resolveImageUrl }) {
+  return [livePreviewPlugin(resolveImageUrl), livePreviewTheme];
+}

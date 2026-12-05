@@ -65,6 +65,9 @@ const theme = EditorView.theme({
   },
 });
 
+const imageFiles = (transfer) =>
+  [...(transfer?.files ?? [])].filter((file) => file.type.startsWith('image/'));
+
 /**
  * @typedef {object} ExCommands Handlers for the app-level `:` commands.
  * @property {() => void} write  `:w`
@@ -76,10 +79,19 @@ const theme = EditorView.theme({
 
 /**
  * @param {HTMLElement} parent
- * @param {{ onChange: () => void, commands: ExCommands, statusBar: HTMLElement }} options
- *   `statusBar` is shown next to the vim status, in the editor's bottom panel row.
+ * @param {object} options
+ * @param {() => void} options.onChange
+ * @param {ExCommands} options.commands
+ * @param {HTMLElement} options.statusBar Shown next to the vim status, in the
+ *   editor's bottom panel row.
+ * @param {(src: string) => string} options.resolveImageUrl
+ * @param {(files: File[], pos: number, source: 'paste' | 'drop') => void} options.onImageFiles
+ *   Called when images are pasted or dropped; `pos` is where to insert them.
  */
-export function createEditor(parent, { onChange, commands, statusBar }) {
+export function createEditor(
+  parent,
+  { onChange, commands, statusBar, resolveImageUrl, onImageFiles },
+) {
   Vim.defineEx('write', 'w', () => commands.write());
   Vim.defineEx('wq', 'wq', () => commands.write());
   Vim.defineEx('quit', 'q', () => commands.quit());
@@ -98,7 +110,24 @@ export function createEditor(parent, { onChange, commands, statusBar }) {
     drawSelection(),
     EditorView.lineWrapping,
     markdown({ base: markdownLanguage }),
-    livePreview,
+    livePreview({ resolveImageUrl }),
+    EditorView.domEventHandlers({
+      paste(event, view) {
+        const files = imageFiles(event.clipboardData);
+        if (files.length === 0) return false;
+        event.preventDefault();
+        onImageFiles(files, view.state.selection.main.head, 'paste');
+        return true;
+      },
+      drop(event, view) {
+        const files = imageFiles(event.dataTransfer);
+        if (files.length === 0) return false;
+        event.preventDefault();
+        const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
+        onImageFiles(files, pos ?? view.state.selection.main.head, 'drop');
+        return true;
+      },
+    }),
     keymap.of([...defaultKeymap, ...historyKeymap]),
     theme,
     EditorView.updateListener.of((update) => {
@@ -115,6 +144,11 @@ export function createEditor(parent, { onChange, commands, statusBar }) {
       view.setState(EditorState.create({ doc: content, extensions }));
     },
     focus: () => view.focus(),
+    /** Inserts text at `pos` (clamped to the document) and puts the cursor after it. */
+    insertAt(pos, text) {
+      const at = Math.min(pos, view.state.doc.length);
+      view.dispatch({ changes: { from: at, insert: text }, selection: { anchor: at + text.length } });
+    },
     /** Re-measures layout after font or size changes made outside CodeMirror. */
     refresh: () => view.requestMeasure(),
   };

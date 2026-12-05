@@ -1,4 +1,4 @@
-import { ConflictError, createFile, listFiles, readFile, saveFile } from './api.js';
+import { ConflictError, createFile, listFiles, readFile, saveFile, uploadImage } from './api.js';
 import { createEditor } from './editor.js';
 import { FileBrowser } from './file-browser.js';
 import { SettingsDialog } from './settings-dialog.js';
@@ -12,6 +12,8 @@ const statusText = document.querySelector('#status');
 
 const editor = createEditor(document.querySelector('#editor'), {
   statusBar: document.querySelector('#status-bar'),
+  resolveImageUrl: (src) => resolveImageUrl(src),
+  onImageFiles: (files, pos, source) => insertImages(files, pos, source),
   onChange: () => updateStatusBar(),
   commands: {
     write: () => save(),
@@ -69,6 +71,54 @@ async function loadInitialSettings() {
   } catch (error) {
     console.error(error);
     setStatus(`Não foi possível carregar configurações: ${error.message}`, 'error');
+  }
+}
+
+/**
+ * Resolves an image source from the document: absolute URLs (http:, data:)
+ * pass through; "/x.png" is relative to /docs; anything else is relative to
+ * the current document's folder, like in any Markdown viewer.
+ */
+function resolveImageUrl(src) {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(src)) return src;
+  const folder = current ? current.path.slice(0, current.path.lastIndexOf('/') + 1) : '';
+  const { pathname } = new URL(src, `http://docs/${folder}`);
+  return `/api/raw${pathname}`;
+}
+
+const pad = (number) => String(number).padStart(2, '0');
+
+/** Clipboard images are always "image.png", so pasted ones get a timestamp name. */
+function timestampName() {
+  const now = new Date();
+  const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  return `${date}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+}
+
+async function insertImages(files, pos, source) {
+  if (!current) {
+    setStatus('Abra um arquivo antes de inserir imagens.', 'error');
+    return;
+  }
+  const documentPath = current.path;
+  setStatus(files.length > 1 ? `Enviando ${files.length} imagens…` : 'Enviando imagem…');
+  try {
+    const links = [];
+    for (const file of files) {
+      const name = source === 'paste' ? timestampName() : file.name;
+      const { relative } = await uploadImage(documentPath, file, name);
+      links.push(`![](${relative})`);
+    }
+    // The user may have switched files while uploading.
+    if (current?.path !== documentPath) {
+      setStatus(`Imagens salvas, mas o arquivo mudou: insira-as em ${documentPath}.`, 'error');
+      return;
+    }
+    editor.insertAt(pos, links.join('\n'));
+    setStatus(links.length > 1 ? `${links.length} imagens inseridas.` : 'Imagem inserida.');
+  } catch (error) {
+    console.error(error);
+    setStatus(`Falha ao enviar imagem: ${error.message}`, 'error');
   }
 }
 

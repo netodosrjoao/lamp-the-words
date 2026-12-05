@@ -8,6 +8,9 @@
 //   POST /api/files/<path>  -> 201 { path, content: '', mtimeMs } | 409 if it exists
 //                              (creates an empty file and missing parent folders)
 //   GET /api/settings       -> settings object ({} when missing or invalid)
+//   GET /api/raw/<path>     -> image bytes (png, jpg, gif, webp, svg)
+//   POST /api/images?document=<md path>&name=<file name>  <- image bytes
+//                           -> 201 { path, relative } saved in <md folder>/assets/
 //   PUT /api/settings       <- settings object -> same object
 
 import { createServer } from 'node:http';
@@ -22,6 +25,25 @@ const IGNORED_DIRECTORIES = new Set(['node_modules']);
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
 const FILES_PREFIX = '/api/files';
 const SETTINGS_PATH = '/api/settings';
+const RAW_PREFIX = '/api/raw';
+const IMAGES_PATH = '/api/images';
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+const ASSETS_FOLDER = 'assets';
+const IMAGE_TYPES = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+};
+const EXTENSION_BY_TYPE = {
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'image/gif': '.gif',
+  'image/webp': '.webp',
+  'image/svg+xml': '.svg',
+};
 const SETTINGS_FILE = path.join(process.env.SETTINGS_ROOT ?? '/config', 'settings.json');
 
 class HttpError extends Error {
@@ -51,6 +73,8 @@ async function listMarkdownFiles(directory = DOCS_ROOT) {
   return files;
 }
 
+const imageType = (name) => IMAGE_TYPES[path.extname(name).toLowerCase()];
+
 /**
  * Maps a request path to an existing Markdown file inside DOCS_ROOT,
  * rejecting traversal (`..`) and symlinks that escape the root.
@@ -59,6 +83,16 @@ async function resolveDocument(relative) {
   if (!relative || !isMarkdown(relative)) {
     throw new HttpError(400, 'Only .md and .markdown files are allowed.');
   }
+  return resolveExisting(relative);
+}
+
+/** Like resolveDocument, for image files. */
+async function resolveImage(relative) {
+  if (!relative || !imageType(relative)) throw new HttpError(400, 'Unsupported image type.');
+  return resolveExisting(relative);
+}
+
+async function resolveExisting(relative) {
   const candidate = path.resolve(DOCS_ROOT, relative);
   if (!isInsideRoot(candidate)) throw new HttpError(403, 'Path outside the docs directory.');
 
@@ -87,11 +121,28 @@ async function createDocument(relative) {
   const candidate = path.resolve(DOCS_ROOT, relative);
   if (!isInsideRoot(candidate)) throw new HttpError(403, 'Path outside the docs directory.');
 
-  // Walk folder by folder, resolving each existing one before going deeper,
-  // so a symlinked folder can never make us create anything outside the root.
-  const folders = relative.split('/').slice(0, -1);
+  const realParent = await ensureFolders(relative.split('/').slice(0, -1));
+  const target = path.join(realParent, path.basename(candidate));
+  try {
+    await fs.writeFile(target, '', { encoding: 'utf8', flag: 'wx' });
+  } catch (error) {
+    if (error.code === 'EEXIST') throw new HttpError(409, 'File already exists.');
+    throw error;
+  }
+  return target;
+}
+
+/**
+ * Creates the given folder chain under DOCS_ROOT and returns its real path.
+ * Walks folder by folder, resolving each existing one before going deeper,
+ * so a symlinked folder can never make us create anything outside the root.
+ */
+async function ensureFolders(folders) {
   let realParent = DOCS_ROOT;
   for (const folder of folders) {
+    if (!folder || folder.startsWith('.')) {
+      throw new HttpError(400, 'Empty or hidden path segments are not allowed.');
+    }
     const next = path.join(realParent, folder);
     try {
       await fs.mkdir(next);
@@ -101,15 +152,55 @@ async function createDocument(relative) {
     realParent = await fs.realpath(next);
     if (!isInsideRoot(realParent)) throw new HttpError(403, 'Path outside the docs directory.');
   }
+  return realParent;
+}
 
-  const target = path.join(realParent, path.basename(candidate));
-  try {
-    await fs.writeFile(target, '', { encoding: 'utf8', flag: 'wx' });
-  } catch (error) {
-    if (error.code === 'EEXIST') throw new HttpError(409, 'File already exists.');
-    throw error;
+/** Lowercase ASCII slug for file names: "Foto Praia.JPG" -> "foto-praia.jpg". */
+function slugify(name) {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9.]+/g, '-')
+    .replace(/-*\.-*/g, '.')
+    .replace(/^[-.]+|[-.]+$/g, '');
+}
+
+/**
+ * Saves an uploaded image in an `assets/` folder next to the Markdown file,
+ * never overwriting: a numeric suffix is added when the name is taken.
+ */
+async function saveImage(request, searchParams) {
+  const document = searchParams.get('document') ?? '';
+  const contentType = (request.headers['content-type'] ?? '').split(';')[0].trim();
+  const extension = EXTENSION_BY_TYPE[contentType];
+  if (!extension) throw new HttpError(415, 'Unsupported image type.');
+  await resolveDocument(document); // The document must exist.
+
+  let base = slugify(searchParams.get('name') ?? '');
+  if (imageType(base)) base = base.slice(0, -path.extname(base).length);
+  base ||= 'image';
+
+  const body = await readBody(request, MAX_IMAGE_BYTES);
+  if (body.length === 0) throw new HttpError(400, 'Empty image.');
+
+  const documentFolders = document.split('/').slice(0, -1);
+  const folder = await ensureFolders([...documentFolders, ASSETS_FOLDER]);
+  for (let attempt = 1; attempt < 1000; attempt++) {
+    const name = `${base}${attempt > 1 ? `-${attempt}` : ''}${extension}`;
+    try {
+      await fs.writeFile(path.join(folder, name), body, { flag: 'wx' });
+    } catch (error) {
+      if (error.code === 'EEXIST') continue;
+      throw error;
+    }
+    const relativeToDocument = `${ASSETS_FOLDER}/${name}`;
+    return {
+      path: [...documentFolders, relativeToDocument].join('/'),
+      relative: relativeToDocument,
+    };
   }
-  return target;
+  throw new HttpError(409, 'Could not find a free file name.');
 }
 
 /** Writes to a temporary file in the same directory, then renames over the target. */
@@ -129,16 +220,21 @@ async function writeAtomically(target, content, mode) {
   }
 }
 
-async function readJsonBody(request) {
+async function readBody(request, limit) {
   const chunks = [];
   let size = 0;
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > MAX_BODY_BYTES) throw new HttpError(413, 'Request body too large.');
+    if (size > limit) throw new HttpError(413, 'Request body too large.');
     chunks.push(chunk);
   }
+  return Buffer.concat(chunks);
+}
+
+async function readJsonBody(request) {
+  const body = await readBody(request, MAX_BODY_BYTES);
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    return JSON.parse(body.toString('utf8'));
   } catch {
     throw new HttpError(400, 'Invalid JSON body.');
   }
@@ -167,10 +263,43 @@ async function handleSettings(request) {
   throw new HttpError(405, 'Method not allowed.');
 }
 
+function decodePath(encoded) {
+  try {
+    return decodeURIComponent(encoded);
+  } catch {
+    throw new HttpError(400, 'Malformed path.');
+  }
+}
+
+async function serveImage(request, relative) {
+  if (request.method !== 'GET') throw new HttpError(405, 'Method not allowed.');
+  const absolute = await resolveImage(relative);
+  return {
+    status: 200,
+    raw: await fs.readFile(absolute),
+    headers: {
+      'Content-Type': imageType(absolute),
+      'Cache-Control': 'no-cache',
+      'X-Content-Type-Options': 'nosniff',
+      // SVGs opened directly must not run scripts on the app's origin.
+      'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'",
+    },
+  };
+}
+
 async function handle(request) {
-  const { pathname } = new URL(request.url, 'http://localhost');
+  const { pathname, searchParams } = new URL(request.url, 'http://localhost');
 
   if (pathname === SETTINGS_PATH) return handleSettings(request);
+
+  if (pathname === IMAGES_PATH) {
+    if (request.method !== 'POST') throw new HttpError(405, 'Method not allowed.');
+    return { status: 201, body: await saveImage(request, searchParams) };
+  }
+
+  if (pathname.startsWith(`${RAW_PREFIX}/`)) {
+    return serveImage(request, decodePath(pathname.slice(RAW_PREFIX.length + 1)));
+  }
 
   if (pathname === FILES_PREFIX || pathname === `${FILES_PREFIX}/`) {
     if (request.method !== 'GET') throw new HttpError(405, 'Method not allowed.');
@@ -180,12 +309,7 @@ async function handle(request) {
 
   if (!pathname.startsWith(`${FILES_PREFIX}/`)) throw new HttpError(404, 'Not found.');
 
-  let relative;
-  try {
-    relative = decodeURIComponent(pathname.slice(FILES_PREFIX.length + 1));
-  } catch {
-    throw new HttpError(400, 'Malformed path.');
-  }
+  const relative = decodePath(pathname.slice(FILES_PREFIX.length + 1));
 
   if (request.method === 'POST') {
     const created = await createDocument(relative);
@@ -221,17 +345,21 @@ async function handle(request) {
 }
 
 const server = createServer(async (request, response) => {
-  let status;
-  let body;
+  let result;
   try {
-    ({ status, body } = await handle(request));
+    result = await handle(request);
   } catch (error) {
-    status = error instanceof HttpError ? error.status : 500;
-    body = { error: status === 500 ? 'Internal server error.' : error.message };
+    const status = error instanceof HttpError ? error.status : 500;
     if (status === 500) console.error(error);
+    result = { status, body: { error: status === 500 ? 'Internal server error.' : error.message } };
   }
-  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
-  response.end(JSON.stringify(body));
+  if (result.raw) {
+    response.writeHead(result.status, result.headers);
+    response.end(result.raw);
+    return;
+  }
+  response.writeHead(result.status, { 'Content-Type': 'application/json; charset=utf-8' });
+  response.end(JSON.stringify(result.body));
 });
 
 server.listen(PORT, () => {

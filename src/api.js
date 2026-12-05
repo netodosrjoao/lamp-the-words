@@ -62,3 +62,17 @@ export function storeSettings(settings) {
     body: JSON.stringify(settings),
   });
 }
+
+/**
+ * Uploads an image to the `assets/` folder next to `documentPath`.
+ * @returns {Promise<{ path: string, relative: string }>} `relative` is the
+ *   path to use inside the document.
+ */
+export function uploadImage(documentPath, file, name) {
+  const params = new URLSearchParams({ document: documentPath, name });
+  return request(`/api/images?${params}`, {
+    method: 'POST',
+    headers: { 'Content-Type': file.type },
+    body: file,
+  });
+}
