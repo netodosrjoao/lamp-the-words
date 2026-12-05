@@ -64,6 +64,7 @@ const hidden = Decoration.replace({});
 const bullet = Decoration.replace({ widget: new BulletWidget() });
 const rule = Decoration.replace({ widget: new RuleWidget() });
 const syntaxMark = Decoration.mark({ class: 'cm-lp-syntax' });
+const imageLine = Decoration.line({ class: 'cm-lp-image-line' });
 
 const INLINE_STYLES = {
   StrongEmphasis: Decoration.mark({ class: 'cm-lp-strong' }),
@@ -158,13 +159,20 @@ function buildDecorations(view, resolveImageUrl) {
             concealLinkSyntax(node.node, conceal);
             return;
           case 'Image': {
-            const image = readImage(node.node, state);
-            if (image && !isActive(node.from)) {
-              const widget = new ImageWidget(resolveImageUrl(image.src), image.alt);
-              decorations.push(Decoration.replace({ widget }).range(node.from, node.to));
-            } else {
-              decorations.push(syntaxMark.range(node.from, node.to));
+            // Images are always shown and centered. On the cursor line the
+            // Markdown stays visible (and editable) with the image below it.
+            const line = state.doc.lineAt(node.from);
+            if (line.text.trim() === state.doc.sliceString(node.from, node.to)) {
+              decorations.push(imageLine.range(line.from));
             }
+            const image = readImage(node.node, state);
+            const widget = image && new ImageWidget(resolveImageUrl(image.src), image.alt);
+            if (widget && !isActive(node.from)) {
+              decorations.push(Decoration.replace({ widget }).range(node.from, node.to));
+              return false;
+            }
+            decorations.push(syntaxMark.range(node.from, node.to));
+            if (widget) decorations.push(Decoration.widget({ widget, side: 1 }).range(node.to));
             return false;
           }
         }
@@ -265,6 +273,7 @@ const livePreviewTheme = EditorView.theme({
     borderTop: '1px solid var(--color-border-strong)',
   },
   '.cm-lp-syntax': { color: 'var(--color-syntax)' },
+  '.cm-lp-image-line': { textAlign: 'center' },
   '.cm-lp-image': {
     display: 'block',
     maxWidth: '100%',
