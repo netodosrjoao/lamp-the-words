@@ -5,6 +5,8 @@
 //   GET /api/files/<path>   -> { path, content, mtimeMs }
 //   PUT /api/files/<path>   <- { content, baseMtimeMs }
 //                           -> { path, mtimeMs } | 409 if changed on disk
+//   POST /api/files/<path>  -> 201 { path, content: '', mtimeMs } | 409 if it exists
+//                              (creates an empty file and missing parent folders)
 
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
@@ -67,6 +69,45 @@ async function resolveDocument(relative) {
   return real;
 }
 
+/**
+ * Creates an empty Markdown file (and missing parent folders) inside
+ * DOCS_ROOT. Hidden segments are refused since listings skip them.
+ */
+async function createDocument(relative) {
+  if (!relative || !isMarkdown(relative)) {
+    throw new HttpError(400, 'Only .md and .markdown files are allowed.');
+  }
+  if (relative.split('/').some((segment) => segment === '' || segment.startsWith('.'))) {
+    throw new HttpError(400, 'Empty or hidden path segments are not allowed.');
+  }
+  const candidate = path.resolve(DOCS_ROOT, relative);
+  if (!isInsideRoot(candidate)) throw new HttpError(403, 'Path outside the docs directory.');
+
+  // Walk folder by folder, resolving each existing one before going deeper,
+  // so a symlinked folder can never make us create anything outside the root.
+  const folders = relative.split('/').slice(0, -1);
+  let realParent = DOCS_ROOT;
+  for (const folder of folders) {
+    const next = path.join(realParent, folder);
+    try {
+      await fs.mkdir(next);
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+    }
+    realParent = await fs.realpath(next);
+    if (!isInsideRoot(realParent)) throw new HttpError(403, 'Path outside the docs directory.');
+  }
+
+  const target = path.join(realParent, path.basename(candidate));
+  try {
+    await fs.writeFile(target, '', { encoding: 'utf8', flag: 'wx' });
+  } catch (error) {
+    if (error.code === 'EEXIST') throw new HttpError(409, 'File already exists.');
+    throw error;
+  }
+  return target;
+}
+
 /** Writes to a temporary file in the same directory, then renames over the target. */
 async function writeAtomically(target, content, mode) {
   const temporary = path.join(
@@ -116,6 +157,13 @@ async function handle(request) {
   } catch {
     throw new HttpError(400, 'Malformed path.');
   }
+
+  if (request.method === 'POST') {
+    const created = await createDocument(relative);
+    const stats = await fs.stat(created);
+    return { status: 201, body: { path: relative, content: '', mtimeMs: stats.mtimeMs } };
+  }
+
   const absolute = await resolveDocument(relative);
 
   if (request.method === 'GET') {

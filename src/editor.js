@@ -54,6 +54,7 @@ const theme = EditorView.theme({
  * @property {() => void} write  `:w`
  * @property {(path: string) => void} edit  `:e <path>`
  * @property {() => void} quit  `:q`
+ * @property {() => void} explore  `:Ex` and `-`
  */
 
 /**
@@ -66,6 +67,10 @@ export function createEditor(parent, { onChange, commands, statusBar }) {
   Vim.defineEx('wq', 'wq', () => commands.write());
   Vim.defineEx('quit', 'q', () => commands.quit());
   Vim.defineEx('edit', 'e', (_cm, params) => commands.edit(params.argString.trim()));
+  Vim.defineEx('Explore', 'Ex', () => commands.explore());
+  // `-` in normal mode opens the file browser, as in netrw / vim-vinegar.
+  Vim.defineAction('explore', () => commands.explore());
+  Vim.mapCommand('-', 'action', 'explore', {}, { context: 'normal' });
 
   const extensions = [
     // vim must come before other keymaps so it sees keys first.

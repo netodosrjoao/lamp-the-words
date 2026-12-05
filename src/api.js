@@ -41,3 +41,11 @@ export function saveFile(filePath, content, baseMtimeMs) {
     body: JSON.stringify({ content, baseMtimeMs }),
   });
 }
+
+/**
+ * Creates an empty file (and missing folders); ConflictError if it exists.
+ * @returns {Promise<{ path: string, content: string, mtimeMs: number }>}
+ */
+export function createFile(filePath) {
+  return request(fileUrl(filePath), { method: 'POST' });
+}

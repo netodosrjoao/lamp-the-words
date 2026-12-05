@@ -23,9 +23,16 @@
     <dialog id="file-browser" class="file-browser" aria-label="Arquivos">
       <header class="file-browser-header">
         <span>/docs</span>
-        <button type="button" id="refresh-button" title="Recarregar lista" aria-label="Recarregar lista">↻</button>
+        <span class="file-browser-hint">j/k mover · l abrir · h voltar · a novo · r recarregar · q fechar</span>
       </header>
-      <nav id="file-tree" class="file-tree"></nav>
+      <ul class="file-list" role="listbox" tabindex="-1"></ul>
+      <p class="file-message" role="status" hidden></p>
+      <form class="file-create" hidden>
+        <label>
+          Novo arquivo:
+          <input type="text" name="path" autocomplete="off" spellcheck="false" placeholder="pasta/nome.md" />
+        </label>
+      </form>
     </dialog>
 
     <script type="module" src="/src/main.js"></script>

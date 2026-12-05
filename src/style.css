@@ -84,56 +84,80 @@ button:disabled {
 
 .file-browser-header {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
+  gap: 1rem;
   padding: 0.5rem 1rem;
   border-bottom: 1px solid #ddd;
   font-weight: 600;
 }
 
-.file-tree {
+.file-browser-hint {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: #777;
+}
+
+.file-list {
+  flex: 1;
   overflow: auto;
-  padding: 0.5rem 0.5rem 0.75rem 0;
-  font-size: 0.95rem;
-}
-
-.file-tree ul {
-  list-style: none;
   margin: 0;
-  padding-left: 0.75rem;
+  padding: 0.5rem 0;
+  list-style: none;
+  font-size: 0.95rem;
+  outline: none;
 }
 
-.file-tree summary {
+.file-row {
+  padding: 0.2rem 0.75rem;
   cursor: pointer;
-  padding: 0.15rem 0.25rem;
-  color: #555;
-}
-
-.file-entry {
-  display: block;
-  width: 100%;
-  padding: 0.2rem 0.5rem;
-  border: none;
-  border-radius: 4px;
-  background: none;
-  text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.file-entry:hover,
-.file-entry:focus-visible {
-  background: #eee;
-  outline: none;
+.file-row-dir {
+  color: #555;
 }
 
-.file-entry[aria-current='true'] {
+.file-row:hover {
+  background: #f2f2f2;
+}
+
+.file-row[aria-selected='true'] {
   background: #dde7f5;
-  font-weight: 600;
 }
 
-.file-tree .empty {
+.file-list .empty {
   padding: 0 1rem;
   color: #777;
+}
+
+.file-message {
+  margin: 0;
+  padding: 0.5rem 1rem;
+  border-top: 1px solid #ddd;
+  font-size: 0.85rem;
+}
+
+.file-message[data-kind='error'] {
+  color: #b00020;
+}
+
+.file-create {
+  padding: 0.5rem 1rem;
+  border-top: 1px solid #ddd;
+  font-size: 0.9rem;
+}
+
+.file-create label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.file-create input {
+  flex: 1;
+  font: inherit;
+  padding: 0.2rem 0.4rem;
 }
