@@ -11,12 +11,14 @@
 //                                -> 201 { path, relative }, saved in <md folder>/assets/
 //   GET  /api/settings           -> settings object ({} when missing or invalid)
 //   PUT  /api/settings           <- settings object -> same object
+//   GET  /<anything else>        -> built front end, when `staticRoot` is set
 
 import fs from 'node:fs/promises';
 import { createDocsRoot, writeAtomically } from './docs-root.js';
 import { HttpError, decodePath, hostName, readBody, readJsonBody } from './http.js';
 import { readImage, saveImage } from './images.js';
 import { createSettingsStore } from './settings-store.js';
+import { createStaticFiles } from './static.js';
 
 const MAX_JSON_BYTES = 10 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
@@ -99,9 +101,14 @@ async function handleFile(request, docs, relative) {
   throw new HttpError(405, 'Method not allowed.');
 }
 
-async function route(request, { docs, settings }) {
+async function route(request, { docs, settings, serveStatic }) {
   const { pathname, searchParams } = new URL(request.url, 'http://localhost');
   const method = request.method;
+
+  if (!pathname.startsWith('/api/')) {
+    if (!serveStatic) throw new HttpError(404, 'Not found.');
+    return serveStatic(request, pathname);
+  }
 
   if (pathname === FILES || pathname === `${FILES}/`) {
     if (method !== 'GET') throw new HttpError(405, 'Method not allowed.');
@@ -142,6 +149,7 @@ async function route(request, { docs, settings }) {
 
 function send(response, result) {
   response.setHeader('X-Content-Type-Options', 'nosniff');
+  response.setHeader('Referrer-Policy', 'no-referrer');
   if (result.raw) {
     response.writeHead(result.status, result.headers);
     response.end(result.raw);
@@ -156,11 +164,16 @@ function send(response, result) {
  * @param {string} options.docsRoot Real absolute path of the docs directory.
  * @param {string} options.settingsFile Path of settings.json.
  * @param {string[]} [options.allowedHosts] Extra host names accepted besides localhost.
+ * @param {string} [options.staticRoot] Built front end to serve (production only).
  * @returns {(request: import('node:http').IncomingMessage,
  *   response: import('node:http').ServerResponse) => Promise<void>}
  */
-export function createApp({ docsRoot, settingsFile, allowedHosts = [] }) {
-  const context = { docs: createDocsRoot(docsRoot), settings: createSettingsStore(settingsFile) };
+export function createApp({ docsRoot, settingsFile, allowedHosts = [], staticRoot }) {
+  const context = {
+    docs: createDocsRoot(docsRoot),
+    settings: createSettingsStore(settingsFile),
+    serveStatic: staticRoot ? createStaticFiles(staticRoot) : null,
+  };
   const hosts = new Set([...DEFAULT_ALLOWED_HOSTS, ...allowedHosts.map((host) => hostName(host))]);
 
   return async (request, response) => {

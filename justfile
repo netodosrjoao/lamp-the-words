@@ -2,13 +2,46 @@ set positional-arguments
 set dotenv-load
 
 # Host directory for app settings, mounted at /config.
-export CONFIG_DIR := env("CONFIG_DIR", env("XDG_CONFIG_HOME", env("HOME") / ".config") / "writing")
+export CONFIG_DIR := env("CONFIG_DIR", env("XDG_CONFIG_HOME", env("HOME") / ".config") / "lamp-the-words")
+
+# Published release image.
+image := "ghcr.io/netodosrjoao/lamp-the-words"
 
 # Start the editor (see `up`)
 default: up
 
-# Start the editor serving Markdown files from DIR (default: $DOCS_DIR from .env, then ./docs). Ctrl+C to stop
+# Development: serve Markdown files from DIR (default: $DOCS_DIR from .env, then ./docs). Ctrl+C to stop
 up dir="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export DOCS_DIR="$({{ just_executable() }} _docs-dir "${1:-}")"
+    mkdir -p "$CONFIG_DIR"
+    echo "Docs:   $DOCS_DIR"
+    echo "Config: $CONFIG_DIR"
+    echo "Editor: http://localhost:5173"
+    podman compose up --build
+
+# Run a release image (default: the latest published one) serving DIR. Ctrl+C to stop
+run dir="" image=(image + ":latest"):
+    #!/usr/bin/env bash
+    set -euo pipefail
+    docs="$({{ just_executable() }} _docs-dir "${1:-}")"
+    mkdir -p "$CONFIG_DIR"
+    echo "Docs:   $docs"
+    echo "Config: $CONFIG_DIR"
+    echo "Editor: http://localhost:8080"
+    pull=newer
+    [[ "$2" == localhost/* ]] && pull=never
+    podman run --rm --init --pull="$pull" -p 127.0.0.1:8080:8080 \
+        -v "$docs:/docs:z" -v "$CONFIG_DIR:/config:z" "$2"
+
+# Build the release image locally (try it with `just run DIR localhost/lamp-the-words`)
+build-release:
+    podman build --target release -t localhost/lamp-the-words .
+
+# Resolve the docs directory: argument, then $DOCS_DIR, then ./docs (created)
+[private]
+_docs-dir dir="":
     #!/usr/bin/env bash
     set -euo pipefail
     docs="${1:-${DOCS_DIR:-}}"
@@ -20,12 +53,7 @@ up dir="":
         echo "error: directory not found: $docs" >&2
         exit 1
     fi
-    export DOCS_DIR="$(realpath "$docs")"
-    mkdir -p "$CONFIG_DIR"
-    echo "Docs:   $DOCS_DIR"
-    echo "Config: $CONFIG_DIR"
-    echo "Editor: http://localhost:5173"
-    podman compose up --build
+    realpath "$docs"
 
 # Stop and remove the containers
 down:
