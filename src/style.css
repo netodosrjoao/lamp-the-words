@@ -35,7 +35,8 @@ button:disabled {
   align-items: center;
   gap: 1rem;
   min-width: 0;
-  padding: 0.25rem 0.75rem;
+  padding: 0.25rem 0;
+  font-family: system-ui, sans-serif;
   font-size: 0.85rem;
 }
 

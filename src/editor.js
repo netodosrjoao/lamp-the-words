@@ -13,20 +13,40 @@ for (const mode of ['normal', 'visual']) {
   Vim.map('k', 'gk', mode);
 }
 
+// Text column width and side padding. `ch` depends on the font, so the text
+// font is set on the editor root and both the content and the bottom panel
+// row resolve the width against it, keeping them exactly aligned.
+const TEXT_WIDTH = '70ch';
+const TEXT_PADDING = '1.5rem';
+
 const theme = EditorView.theme({
-  '&': { height: '100%', fontSize: '1rem' },
-  '&.cm-focused': { outline: 'none' },
-  '.cm-scroller': {
+  '&': {
+    height: '100%',
     fontFamily: "Charter, 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif",
     fontSize: '1.125rem',
-    lineHeight: '1.7',
   },
+  '&.cm-focused': { outline: 'none' },
+  '.cm-scroller': { fontFamily: 'inherit', lineHeight: '1.7' },
   // Scroller spans the whole width (wheel works in the margins); the text
   // column is centered and capped.
-  '.cm-content': { padding: '3rem 1.5rem', maxWidth: '70ch', margin: '0 auto' },
-  // The vim status panel and the app status bar share one bottom row.
-  '.cm-panels-bottom': { display: 'flex', alignItems: 'center' },
-  '.cm-panels-bottom .cm-vim-panel': { flex: '1', minWidth: '0' },
+  '.cm-content': {
+    padding: `3rem ${TEXT_PADDING}`,
+    maxWidth: TEXT_WIDTH,
+    margin: '0 auto',
+  },
+  // The vim status panel and the app status bar share one bottom row, which
+  // is centered and capped to the same width as the text.
+  '.cm-panels-bottom': {
+    display: 'flex',
+    alignItems: 'center',
+    paddingInline: `max(${TEXT_PADDING}, calc((100% - ${TEXT_WIDTH}) / 2 + ${TEXT_PADDING}))`,
+  },
+  '.cm-panels-bottom .cm-vim-panel': {
+    flex: '1',
+    minWidth: '0',
+    paddingLeft: '0',
+    fontSize: '0.85rem',
+  },
 });
 
 /**
