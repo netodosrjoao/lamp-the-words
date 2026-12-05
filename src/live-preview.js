@@ -187,26 +187,26 @@ const livePreviewTheme = EditorView.theme({
   '.cm-lp-code': {
     fontFamily: mono,
     fontSize: '0.9em',
-    background: '#f1f1f1',
+    background: 'var(--color-code-bg)',
     borderRadius: '3px',
     padding: '0 0.2em',
   },
-  '.cm-lp-link': { color: '#1a5fb4', textDecoration: 'underline' },
+  '.cm-lp-link': { color: 'var(--color-link)', textDecoration: 'underline' },
   '.cm-lp-quote': {
-    borderLeft: '3px solid #ccc',
+    borderLeft: '3px solid var(--color-border-strong)',
     paddingLeft: '1em !important',
-    color: '#555',
+    color: 'var(--color-muted)',
     fontStyle: 'italic',
   },
-  '.cm-lp-code-block': { fontFamily: mono, fontSize: '0.9em', background: '#f6f6f6' },
-  '.cm-lp-bullet': { color: '#555' },
+  '.cm-lp-code-block': { fontFamily: mono, fontSize: '0.9em', background: 'var(--color-code-bg)' },
+  '.cm-lp-bullet': { color: 'var(--color-muted)' },
   '.cm-lp-rule': {
     display: 'inline-block',
     width: '100%',
     verticalAlign: 'middle',
-    borderTop: '1px solid #ccc',
+    borderTop: '1px solid var(--color-border-strong)',
   },
-  '.cm-lp-syntax': { color: '#aaa' },
+  '.cm-lp-syntax': { color: 'var(--color-syntax)' },
 });
 
 export const livePreview = [livePreviewPlugin, livePreviewTheme];

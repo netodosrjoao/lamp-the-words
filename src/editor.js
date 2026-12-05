@@ -27,6 +27,20 @@ const theme = EditorView.theme({
     fontSize: 'var(--text-size)',
   },
   '&.cm-focused': { outline: 'none' },
+  // Colors come from the page palette (src/style.css), so the editor follows
+  // the light/dark theme without separate CodeMirror themes. `!important`
+  // because CodeMirror's base theme uses more specific `&light` selectors.
+  '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--color-fg) !important' },
+  '.cm-selectionLayer .cm-selectionBackground': {
+    background: 'var(--color-selection) !important',
+  },
+  '.cm-content ::selection': { background: 'var(--color-selection)' },
+  '.cm-panels': {
+    backgroundColor: 'var(--color-bg) !important',
+    color: 'var(--color-fg) !important',
+  },
+  '.cm-panels.cm-panels-bottom': { borderTop: '1px solid var(--color-border) !important' },
+  '.cm-vim-panel input': { color: 'var(--color-fg)' },
   '.cm-scroller': { fontFamily: 'inherit', lineHeight: 'var(--text-line-height)' },
   // Scroller spans the whole width (wheel works in the margins); the text
   // column is centered and capped.
@@ -34,6 +48,7 @@ const theme = EditorView.theme({
     padding: `3rem ${TEXT_PADDING}`,
     maxWidth: TEXT_WIDTH,
     margin: '0 auto',
+    caretColor: 'var(--color-fg)',
   },
   // The vim status panel and the app status bar share one bottom row, which
   // is centered and capped to the same width as the text.

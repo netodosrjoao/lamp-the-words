@@ -12,6 +12,41 @@
   --text-line-height: 1.7;
 }
 
+/*
+ * Color palette. `light-dark()` picks a value from the used color-scheme,
+ * which follows the OS by default and is forced by the theme setting
+ * (data-theme on <html>, set by src/settings.js).
+ */
+:root {
+  color-scheme: light dark;
+
+  --color-bg: light-dark(#ffffff, #1c1c1e);
+  --color-fg: light-dark(#1f1f1f, #e4e4e4);
+  --color-surface: light-dark(#ffffff, #26262a);
+  --color-muted: light-dark(#555555, #a8a8ad);
+  --color-faint: light-dark(#777777, #8a8a90);
+  --color-syntax: light-dark(#aaaaaa, #6a6a70);
+  --color-border: light-dark(#dddddd, #3a3a40);
+  --color-border-strong: light-dark(#cccccc, #4a4a52);
+  --color-hover: light-dark(#f2f2f2, #303036);
+  --color-selected: light-dark(#dde7f5, #2f3d55);
+  --color-selection: light-dark(#cfe0fa, #36486a);
+  --color-code-bg: light-dark(#f3f3f3, #2a2a2f);
+  --color-link: light-dark(#1a5fb4, #78aeed);
+  --color-success: light-dark(#2a7a2a, #7fc77f);
+  --color-error: light-dark(#b00020, #ff7a85);
+  --color-backdrop: light-dark(rgb(0 0 0 / 25%), rgb(0 0 0 / 55%));
+  --shadow-modal: 0 10px 40px light-dark(rgb(0 0 0 / 20%), rgb(0 0 0 / 60%));
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
 html,
 body {
   height: 100%;
@@ -20,6 +55,13 @@ body {
 
 body {
   font-family: system-ui, sans-serif;
+  background: var(--color-bg);
+  color: var(--color-fg);
+}
+
+dialog {
+  background: var(--color-surface);
+  color: var(--color-fg);
 }
 
 .editor {
@@ -49,19 +91,19 @@ button:disabled {
 }
 
 .file-name {
-  color: #555;
+  color: var(--color-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .status {
-  color: #2a7a2a;
+  color: var(--color-success);
   white-space: nowrap;
 }
 
 .status[data-kind='error'] {
-  color: #b00020;
+  color: var(--color-error);
 }
 
 .actions {
@@ -76,9 +118,9 @@ button:disabled {
   width: min(32rem, 90vw);
   max-height: 70vh;
   padding: 0;
-  border: 1px solid #ccc;
+  border: 1px solid var(--color-border-strong);
   border-radius: 8px;
-  box-shadow: 0 10px 40px rgb(0 0 0 / 20%);
+  box-shadow: var(--shadow-modal);
 }
 
 .file-browser[open] {
@@ -87,7 +129,7 @@ button:disabled {
 }
 
 .file-browser::backdrop {
-  background: rgb(0 0 0 / 25%);
+  background: var(--color-backdrop);
 }
 
 .file-browser-header {
@@ -96,14 +138,14 @@ button:disabled {
   justify-content: space-between;
   gap: 1rem;
   padding: 0.5rem 1rem;
-  border-bottom: 1px solid #ddd;
+  border-bottom: 1px solid var(--color-border);
   font-weight: 600;
 }
 
 .file-browser-hint {
   font-size: 0.75rem;
   font-weight: 400;
-  color: #777;
+  color: var(--color-faint);
 }
 
 .file-list {
@@ -125,36 +167,36 @@ button:disabled {
 }
 
 .file-row-dir {
-  color: #555;
+  color: var(--color-muted);
 }
 
 .file-row:hover {
-  background: #f2f2f2;
+  background: var(--color-hover);
 }
 
 .file-row[aria-selected='true'] {
-  background: #dde7f5;
+  background: var(--color-selected);
 }
 
 .file-list .empty {
   padding: 0 1rem;
-  color: #777;
+  color: var(--color-faint);
 }
 
 .file-message {
   margin: 0;
   padding: 0.5rem 1rem;
-  border-top: 1px solid #ddd;
+  border-top: 1px solid var(--color-border);
   font-size: 0.85rem;
 }
 
 .file-message[data-kind='error'] {
-  color: #b00020;
+  color: var(--color-error);
 }
 
 .file-create {
   padding: 0.5rem 1rem;
-  border-top: 1px solid #ddd;
+  border-top: 1px solid var(--color-border);
   font-size: 0.9rem;
 }
 
@@ -175,18 +217,18 @@ button:disabled {
 .settings {
   width: min(30rem, 90vw);
   padding: 0;
-  border: 1px solid #ccc;
+  border: 1px solid var(--color-border-strong);
   border-radius: 8px;
-  box-shadow: 0 10px 40px rgb(0 0 0 / 20%);
+  box-shadow: var(--shadow-modal);
 }
 
 .settings::backdrop {
-  background: rgb(0 0 0 / 25%);
+  background: var(--color-backdrop);
 }
 
 .settings-header {
   padding: 0.5rem 1rem;
-  border-bottom: 1px solid #ddd;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .settings-header h2 {
@@ -209,7 +251,7 @@ button:disabled {
 }
 
 .settings-fields output {
-  color: #555;
+  color: var(--color-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -217,5 +259,5 @@ button:disabled {
   display: flex;
   justify-content: space-between;
   padding: 0.5rem 1rem;
-  border-top: 1px solid #ddd;
+  border-top: 1px solid var(--color-border);
 }
