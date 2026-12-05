@@ -39,6 +39,18 @@ logs:
 npm *args:
     podman compose run --rm --no-deps app npm "$@"
 
+# Run lint, format check and tests (what CI runs)
+check:
+    podman compose run --rm --no-deps app npm run check
+
+# Run the tests
+test:
+    podman compose run --rm --no-deps app npm test
+
+# Format all files with Prettier
+format:
+    podman compose run --rm --no-deps app npm run format
+
 # Open a shell inside the container
 shell:
     podman compose run --rm --no-deps app sh
