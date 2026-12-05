@@ -1,0 +1,11 @@
+{
+  "name": "writing",
+  "version": "0.1.0",
+  "description": "A minimal page for writing Markdown texts.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {}
+}
