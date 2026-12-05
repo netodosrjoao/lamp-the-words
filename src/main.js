@@ -1,6 +1,8 @@
 import { ConflictError, createFile, listFiles, readFile, saveFile } from './api.js';
 import { createEditor } from './editor.js';
 import { FileBrowser } from './file-browser.js';
+import { SettingsDialog } from './settings-dialog.js';
+import { applySettings, DEFAULTS, fetchSettings } from './settings.js';
 
 const fileBrowserDialog = document.querySelector('#file-browser');
 const filesButton = document.querySelector('#files-button');
@@ -16,6 +18,7 @@ const editor = createEditor(document.querySelector('#editor'), {
     edit: (path) => (path ? openFile(path) : setStatus('Uso: :e <caminho>', 'error')),
     quit: () => setStatus('Feche a aba do navegador para sair.'),
     explore: () => showFileBrowser(),
+    settings: () => settingsDialog.show(),
   },
 });
 
@@ -49,6 +52,24 @@ function updateStatusBar() {
 
 function confirmDiscard() {
   return !isDirty() || confirm('Há alterações não salvas. Descartar e continuar?');
+}
+
+const settingsDialog = new SettingsDialog(document.querySelector('#settings'), {
+  initial: { ...DEFAULTS },
+  onApply: () => editor.refresh(),
+  onError: (error) => setStatus(`Falha ao salvar configurações: ${error.message}`, 'error'),
+});
+
+async function loadInitialSettings() {
+  try {
+    const settings = await fetchSettings();
+    applySettings(settings);
+    settingsDialog.setSettings(settings);
+    editor.refresh();
+  } catch (error) {
+    console.error(error);
+    setStatus(`Não foi possível carregar configurações: ${error.message}`, 'error');
+  }
 }
 
 function showFileBrowser() {
@@ -106,6 +127,8 @@ async function save() {
 filesButton.addEventListener('click', showFileBrowser);
 saveButton.addEventListener('click', save);
 fileBrowserDialog.addEventListener('close', () => editor.focus());
+document.querySelector('#settings-button').addEventListener('click', () => settingsDialog.show());
+document.querySelector('#settings').addEventListener('close', () => editor.focus());
 
 document.addEventListener('keydown', (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
@@ -118,5 +141,6 @@ window.addEventListener('beforeunload', (event) => {
   if (isDirty()) event.preventDefault();
 });
 
+loadInitialSettings();
 // Nothing is open on load, so start with the file browser.
 showFileBrowser();

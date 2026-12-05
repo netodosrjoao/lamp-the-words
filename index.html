@@ -4,6 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Writing</title>
+    <script>
+      // Apply cached appearance before first paint (see src/settings.js).
+      try {
+        const cached = JSON.parse(localStorage.getItem('writing.appearance'));
+        if (cached) {
+          for (const [name, value] of Object.entries(cached.vars)) {
+            document.documentElement.style.setProperty(name, value);
+          }
+          document.documentElement.dataset.theme = cached.theme;
+        }
+      } catch {}
+    </script>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
@@ -16,7 +28,7 @@
       <div class="actions">
         <button type="button" id="files-button" title="Arquivos">Arquivos</button>
         <button type="button" id="save-button" title="Salvar (Ctrl+S, :w)" disabled>Salvar</button>
-        <button type="button" id="settings-button" title="Configurações (em breve)" aria-label="Configurações" disabled>⚙</button>
+        <button type="button" id="settings-button" title="Configurações (:settings)" aria-label="Configurações">⚙</button>
       </div>
     </div>
 
@@ -32,6 +44,47 @@
           Novo arquivo:
           <input type="text" name="path" autocomplete="off" spellcheck="false" placeholder="pasta/nome.md" />
         </label>
+      </form>
+    </dialog>
+
+    <dialog id="settings" class="settings" aria-labelledby="settings-title">
+      <form>
+        <header class="settings-header">
+          <h2 id="settings-title">Configurações</h2>
+        </header>
+        <div class="settings-fields">
+          <label for="theme">Tema</label>
+          <select id="theme" name="theme">
+            <option value="system">Sistema</option>
+            <option value="light">Claro</option>
+            <option value="dark">Escuro</option>
+          </select>
+          <span></span>
+
+          <label for="textWidth">Largura do texto</label>
+          <input type="range" id="textWidth" name="textWidth" />
+          <output for="textWidth"></output>
+
+          <label for="fontSize">Tamanho da fonte</label>
+          <input type="range" id="fontSize" name="fontSize" />
+          <output for="fontSize"></output>
+
+          <label for="fontFamily">Fonte</label>
+          <select id="fontFamily" name="fontFamily">
+            <option value="serif">Serifada</option>
+            <option value="sans">Sem serifa</option>
+            <option value="mono">Monoespaçada</option>
+          </select>
+          <span></span>
+
+          <label for="lineHeight">Espaçamento entre linhas</label>
+          <input type="range" id="lineHeight" name="lineHeight" />
+          <output for="lineHeight"></output>
+        </div>
+        <footer class="settings-footer">
+          <button type="button" data-action="reset">Restaurar padrões</button>
+          <button type="button" data-action="close">Fechar</button>
+        </footer>
       </form>
     </dialog>
 

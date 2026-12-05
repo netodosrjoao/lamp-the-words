@@ -26,11 +26,15 @@ services:
     command: ["--watch", "server/index.js"]
     environment:
       DOCS_ROOT: /docs
+      CONFIG_DIR: /config
       PORT: "3000"
     volumes:
       - .:/app:ro,Z
       # Shared label (:z) so the host directory stays usable by other tools.
       - ${DOCS_DIR:-./docs}:/docs:z
+      # App settings (settings.json). The justfile sets CONFIG_DIR from
+      # $XDG_CONFIG_HOME; the fallback only applies when compose runs directly.
+      - ${CONFIG_DIR:-./.config-local}:/config:z
 
 volumes:
   node_modules:

@@ -13,20 +13,21 @@ for (const mode of ['normal', 'visual']) {
   Vim.map('k', 'gk', mode);
 }
 
-// Text column width and side padding. `ch` depends on the font, so the text
-// font is set on the editor root and both the content and the bottom panel
-// row resolve the width against it, keeping them exactly aligned.
-const TEXT_WIDTH = '70ch';
+// Text column width and side padding. `--text-width` is in `ch`, which depends
+// on the font, so the text font is set on the editor root and both the content
+// and the bottom panel row resolve the width against it, keeping them aligned.
+// The --text-* custom properties come from the settings (src/settings.js).
+const TEXT_WIDTH = 'var(--text-width)';
 const TEXT_PADDING = '1.5rem';
 
 const theme = EditorView.theme({
   '&': {
     height: '100%',
-    fontFamily: "Charter, 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif",
-    fontSize: '1.125rem',
+    fontFamily: 'var(--text-font)',
+    fontSize: 'var(--text-size)',
   },
   '&.cm-focused': { outline: 'none' },
-  '.cm-scroller': { fontFamily: 'inherit', lineHeight: '1.7' },
+  '.cm-scroller': { fontFamily: 'inherit', lineHeight: 'var(--text-line-height)' },
   // Scroller spans the whole width (wheel works in the margins); the text
   // column is centered and capped.
   '.cm-content': {
@@ -55,6 +56,7 @@ const theme = EditorView.theme({
  * @property {(path: string) => void} edit  `:e <path>`
  * @property {() => void} quit  `:q`
  * @property {() => void} explore  `:Ex` and `-`
+ * @property {() => void} settings  `:settings` (`:set` stays vim's own)
  */
 
 /**
@@ -68,6 +70,7 @@ export function createEditor(parent, { onChange, commands, statusBar }) {
   Vim.defineEx('quit', 'q', () => commands.quit());
   Vim.defineEx('edit', 'e', (_cm, params) => commands.edit(params.argString.trim()));
   Vim.defineEx('Explore', 'Ex', () => commands.explore());
+  Vim.defineEx('settings', 'settings', () => commands.settings());
   // `-` in normal mode opens the file browser, as in netrw / vim-vinegar.
   Vim.defineAction('explore', () => commands.explore());
   Vim.mapCommand('-', 'action', 'explore', {}, { context: 'normal' });
@@ -97,5 +100,7 @@ export function createEditor(parent, { onChange, commands, statusBar }) {
       view.setState(EditorState.create({ doc: content, extensions }));
     },
     focus: () => view.focus(),
+    /** Re-measures layout after font or size changes made outside CodeMirror. */
+    refresh: () => view.requestMeasure(),
   };
 }

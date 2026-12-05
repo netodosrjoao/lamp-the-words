@@ -1,6 +1,9 @@
 set positional-arguments
 set dotenv-load
 
+# Host directory for app settings, mounted at /config.
+export CONFIG_DIR := env("CONFIG_DIR", env("XDG_CONFIG_HOME", env("HOME") / ".config") / "writing")
+
 # Start the editor (see `up`)
 default: up
 
@@ -18,7 +21,9 @@ up dir="":
         exit 1
     fi
     export DOCS_DIR="$(realpath "$docs")"
+    mkdir -p "$CONFIG_DIR"
     echo "Docs:   $DOCS_DIR"
+    echo "Config: $CONFIG_DIR"
     echo "Editor: http://localhost:5173"
     podman compose up --build
 

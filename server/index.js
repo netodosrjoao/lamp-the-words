@@ -7,6 +7,8 @@
 //                           -> { path, mtimeMs } | 409 if changed on disk
 //   POST /api/files/<path>  -> 201 { path, content: '', mtimeMs } | 409 if it exists
 //                              (creates an empty file and missing parent folders)
+//   GET /api/settings       -> settings object ({} when missing or invalid)
+//   PUT /api/settings       <- settings object -> same object
 
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
@@ -19,6 +21,8 @@ const MARKDOWN_EXTENSIONS = new Set(['.md', '.markdown']);
 const IGNORED_DIRECTORIES = new Set(['node_modules']);
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
 const FILES_PREFIX = '/api/files';
+const SETTINGS_PATH = '/api/settings';
+const SETTINGS_FILE = path.join(process.env.CONFIG_DIR ?? '/config', 'settings.json');
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -140,8 +144,33 @@ async function readJsonBody(request) {
   }
 }
 
+const isPlainObject = (value) =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Settings are validated by the client; the server only stores a JSON object. */
+async function handleSettings(request) {
+  if (request.method === 'GET') {
+    try {
+      const stored = JSON.parse(await fs.readFile(SETTINGS_FILE, 'utf8'));
+      return { status: 200, body: isPlainObject(stored) ? stored : {} };
+    } catch (error) {
+      if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
+      return { status: 200, body: {} };
+    }
+  }
+  if (request.method === 'PUT') {
+    const settings = await readJsonBody(request);
+    if (!isPlainObject(settings)) throw new HttpError(400, 'Expected a JSON object.');
+    await writeAtomically(SETTINGS_FILE, `${JSON.stringify(settings, null, 2)}\n`, 0o644);
+    return { status: 200, body: settings };
+  }
+  throw new HttpError(405, 'Method not allowed.');
+}
+
 async function handle(request) {
   const { pathname } = new URL(request.url, 'http://localhost');
+
+  if (pathname === SETTINGS_PATH) return handleSettings(request);
 
   if (pathname === FILES_PREFIX || pathname === `${FILES_PREFIX}/`) {
     if (request.method !== 'GET') throw new HttpError(405, 'Method not allowed.');

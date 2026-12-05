@@ -49,3 +49,16 @@ export function saveFile(filePath, content, baseMtimeMs) {
 export function createFile(filePath) {
   return request(fileUrl(filePath), { method: 'POST' });
 }
+
+/** @returns {Promise<object>} Stored settings ({} when none). */
+export function loadSettings() {
+  return request('/api/settings');
+}
+
+export function storeSettings(settings) {
+  return request('/api/settings', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(settings),
+  });
+}
