@@ -24,7 +24,7 @@ jobs:
       contents: write # create the GitHub release
       packages: write # push to ghcr.io
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Check that the tag matches package.json
         run: |
