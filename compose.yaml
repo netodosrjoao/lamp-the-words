@@ -1,14 +1,36 @@
+# Both services share the same image; building it once per service is cached.
+x-image: &image
+  build:
+    context: .
+    dockerfile: Containerfile
+  image: localhost/writing-dev
+
 services:
+  # Vite dev server for the front end; proxies /api to the api service.
   app:
-    build:
-      context: .
-      dockerfile: Containerfile
-    image: localhost/writing-dev
+    <<: *image
     ports:
       - "127.0.0.1:5173:5173"
+    environment:
+      API_URL: http://api:3000
     volumes:
       - .:/app:Z
       - node_modules:/app/node_modules
+
+  # Minimal Node server that lists, reads and saves Markdown files in /docs.
+  # It only uses Node built-ins, so it skips the npm install entrypoint and
+  # does not share node_modules (avoids concurrent installs with `app`).
+  api:
+    <<: *image
+    entrypoint: ["node"]
+    command: ["--watch", "server/index.js"]
+    environment:
+      DOCS_ROOT: /docs
+      PORT: "3000"
+    volumes:
+      - .:/app:ro,Z
+      # Shared label (:z) so the host directory stays usable by other tools.
+      - ${DOCS_DIR:-./docs}:/docs:z
 
 volumes:
   node_modules:

@@ -1,0 +1,162 @@
+// Minimal HTTP API to list, read and save Markdown files under DOCS_ROOT.
+// Uses only Node built-ins on purpose (see compose.yaml).
+//
+//   GET /api/files          -> { files: [{ path }] }
+//   GET /api/files/<path>   -> { path, content, mtimeMs }
+//   PUT /api/files/<path>   <- { content, baseMtimeMs }
+//                           -> { path, mtimeMs } | 409 if changed on disk
+
+import { createServer } from 'node:http';
+import { randomBytes } from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+const PORT = Number(process.env.PORT ?? 3000);
+const DOCS_ROOT = await fs.realpath(process.env.DOCS_ROOT ?? '/docs');
+const MARKDOWN_EXTENSIONS = new Set(['.md', '.markdown']);
+const IGNORED_DIRECTORIES = new Set(['node_modules']);
+const MAX_BODY_BYTES = 10 * 1024 * 1024;
+const FILES_PREFIX = '/api/files';
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const isMarkdown = (name) => MARKDOWN_EXTENSIONS.has(path.extname(name).toLowerCase());
+
+const isInsideRoot = (absolute) => absolute.startsWith(DOCS_ROOT + path.sep);
+
+/** Lists Markdown files recursively, skipping hidden entries and symlinks. */
+async function listMarkdownFiles(directory = DOCS_ROOT) {
+  const entries = await fs.readdir(directory, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries) {
+    if (entry.name.startsWith('.')) continue;
+    const absolute = path.join(directory, entry.name);
+    if (entry.isDirectory() && !IGNORED_DIRECTORIES.has(entry.name)) {
+      files.push(...(await listMarkdownFiles(absolute)));
+    } else if (entry.isFile() && isMarkdown(entry.name)) {
+      files.push(path.relative(DOCS_ROOT, absolute).split(path.sep).join('/'));
+    }
+  }
+  return files;
+}
+
+/**
+ * Maps a request path to an existing Markdown file inside DOCS_ROOT,
+ * rejecting traversal (`..`) and symlinks that escape the root.
+ */
+async function resolveDocument(relative) {
+  if (!relative || !isMarkdown(relative)) {
+    throw new HttpError(400, 'Only .md and .markdown files are allowed.');
+  }
+  const candidate = path.resolve(DOCS_ROOT, relative);
+  if (!isInsideRoot(candidate)) throw new HttpError(403, 'Path outside the docs directory.');
+
+  let real;
+  try {
+    real = await fs.realpath(candidate);
+  } catch (error) {
+    if (error.code === 'ENOENT') throw new HttpError(404, 'File not found.');
+    throw error;
+  }
+  if (!isInsideRoot(real)) throw new HttpError(403, 'Path outside the docs directory.');
+  return real;
+}
+
+/** Writes to a temporary file in the same directory, then renames over the target. */
+async function writeAtomically(target, content, mode) {
+  const temporary = path.join(
+    path.dirname(target),
+    `.${path.basename(target)}.${randomBytes(6).toString('hex')}.tmp`,
+  );
+  try {
+    await fs.writeFile(temporary, content, 'utf8');
+    // Explicit chmod: the mode option of writeFile is masked by the umask.
+    await fs.chmod(temporary, mode & 0o7777);
+    await fs.rename(temporary, target);
+  } catch (error) {
+    await fs.rm(temporary, { force: true });
+    throw error;
+  }
+}
+
+async function readJsonBody(request) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) throw new HttpError(413, 'Request body too large.');
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw new HttpError(400, 'Invalid JSON body.');
+  }
+}
+
+async function handle(request) {
+  const { pathname } = new URL(request.url, 'http://localhost');
+
+  if (pathname === FILES_PREFIX || pathname === `${FILES_PREFIX}/`) {
+    if (request.method !== 'GET') throw new HttpError(405, 'Method not allowed.');
+    const files = (await listMarkdownFiles()).sort((a, b) => a.localeCompare(b));
+    return { status: 200, body: { files: files.map((file) => ({ path: file })) } };
+  }
+
+  if (!pathname.startsWith(`${FILES_PREFIX}/`)) throw new HttpError(404, 'Not found.');
+
+  let relative;
+  try {
+    relative = decodeURIComponent(pathname.slice(FILES_PREFIX.length + 1));
+  } catch {
+    throw new HttpError(400, 'Malformed path.');
+  }
+  const absolute = await resolveDocument(relative);
+
+  if (request.method === 'GET') {
+    const [content, stats] = await Promise.all([fs.readFile(absolute, 'utf8'), fs.stat(absolute)]);
+    return { status: 200, body: { path: relative, content, mtimeMs: stats.mtimeMs } };
+  }
+
+  if (request.method === 'PUT') {
+    const { content, baseMtimeMs } = await readJsonBody(request);
+    if (typeof content !== 'string' || typeof baseMtimeMs !== 'number') {
+      throw new HttpError(400, 'Expected { content: string, baseMtimeMs: number }.');
+    }
+    const before = await fs.stat(absolute);
+    if (before.mtimeMs !== baseMtimeMs) {
+      return {
+        status: 409,
+        body: { error: 'File changed on disk since it was opened.', mtimeMs: before.mtimeMs },
+      };
+    }
+    await writeAtomically(absolute, content, before.mode);
+    const after = await fs.stat(absolute);
+    return { status: 200, body: { path: relative, mtimeMs: after.mtimeMs } };
+  }
+
+  throw new HttpError(405, 'Method not allowed.');
+}
+
+const server = createServer(async (request, response) => {
+  let status;
+  let body;
+  try {
+    ({ status, body } = await handle(request));
+  } catch (error) {
+    status = error instanceof HttpError ? error.status : 500;
+    body = { error: status === 500 ? 'Internal server error.' : error.message };
+    if (status === 500) console.error(error);
+  }
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  response.end(JSON.stringify(body));
+});
+
+server.listen(PORT, () => {
+  console.log(`API listening on :${PORT}, serving ${DOCS_ROOT}`);
+});

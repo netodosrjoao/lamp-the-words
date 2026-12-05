@@ -1,28 +1,42 @@
 set positional-arguments
+set dotenv-load
 
-# Build if needed, install dependencies and start the dev server (Ctrl+C to stop)
+# Start the editor (see `up`)
 default: up
 
-# Build if needed, install dependencies and start the dev server (Ctrl+C to stop)
-up:
-    @echo "Editor: http://localhost:5173"
+# Start the editor serving Markdown files from DIR (default: $DOCS_DIR from .env, then ./docs). Ctrl+C to stop
+up dir="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    docs="${1:-${DOCS_DIR:-}}"
+    if [ -z "$docs" ]; then
+        docs=./docs
+        mkdir -p "$docs"
+    fi
+    if [ ! -d "$docs" ]; then
+        echo "error: directory not found: $docs" >&2
+        exit 1
+    fi
+    export DOCS_DIR="$(realpath "$docs")"
+    echo "Docs:   $DOCS_DIR"
+    echo "Editor: http://localhost:5173"
     podman compose up --build
 
 # Stop and remove the containers
 down:
     podman compose down
 
-# Follow the dev server logs
+# Follow the logs of all services
 logs:
     podman compose logs -f
 
 # Run npm inside the container, e.g. `just npm add marked`
 npm *args:
-    podman compose run --rm app npm "$@"
+    podman compose run --rm --no-deps app npm "$@"
 
 # Open a shell inside the container
 shell:
-    podman compose run --rm app sh
+    podman compose run --rm --no-deps app sh
 
 # Stop everything and delete the node_modules volume (full reset)
 clean:

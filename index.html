@@ -7,13 +7,24 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <header class="toolbar">
-      <button type="button" id="open-button">Abrir .md</button>
-      <span id="file-name" class="file-name">Nenhum arquivo aberto</span>
-    </header>
-    <main>
-      <textarea id="editor" spellcheck="true" aria-label="Conteúdo do arquivo"></textarea>
-    </main>
+    <aside class="sidebar">
+      <header class="sidebar-header">
+        <span>/docs</span>
+        <button type="button" id="refresh-button" title="Recarregar lista" aria-label="Recarregar lista">↻</button>
+      </header>
+      <nav id="file-tree" class="file-tree" aria-label="Arquivos"></nav>
+    </aside>
+    <div class="workspace">
+      <header class="toolbar">
+        <button type="button" id="open-button">Abrir .md</button>
+        <button type="button" id="save-button" disabled>Salvar</button>
+        <span id="file-name" class="file-name">Nenhum arquivo aberto</span>
+        <span id="status" class="status" role="status"></span>
+      </header>
+      <main>
+        <textarea id="editor" spellcheck="true" aria-label="Conteúdo do arquivo"></textarea>
+      </main>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
