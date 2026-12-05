@@ -7,24 +7,27 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <aside class="sidebar">
-      <header class="sidebar-header">
+    <div id="editor" class="editor"></div>
+
+    <!-- Moved into the editor's bottom panel row by src/editor.js. -->
+    <div id="status-bar" class="status-bar">
+      <span id="file-name" class="file-name">Nenhum arquivo aberto</span>
+      <span id="status" class="status" role="status"></span>
+      <div class="actions">
+        <button type="button" id="files-button" title="Arquivos">Arquivos</button>
+        <button type="button" id="save-button" title="Salvar (Ctrl+S, :w)" disabled>Salvar</button>
+        <button type="button" id="settings-button" title="Configurações (em breve)" aria-label="Configurações" disabled>⚙</button>
+      </div>
+    </div>
+
+    <dialog id="file-browser" class="file-browser" aria-label="Arquivos">
+      <header class="file-browser-header">
         <span>/docs</span>
         <button type="button" id="refresh-button" title="Recarregar lista" aria-label="Recarregar lista">↻</button>
       </header>
-      <nav id="file-tree" class="file-tree" aria-label="Arquivos"></nav>
-    </aside>
-    <div class="workspace">
-      <header class="toolbar">
-        <button type="button" id="open-button">Abrir .md</button>
-        <button type="button" id="save-button" disabled>Salvar</button>
-        <span id="file-name" class="file-name">Nenhum arquivo aberto</span>
-        <span id="status" class="status" role="status"></span>
-      </header>
-      <main>
-        <div id="editor" class="editor"></div>
-      </main>
-    </div>
+      <nav id="file-tree" class="file-tree"></nav>
+    </dialog>
+
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

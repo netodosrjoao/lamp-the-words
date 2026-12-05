@@ -11,22 +11,77 @@ body {
 }
 
 body {
-  display: flex;
   font-family: system-ui, sans-serif;
 }
 
-/* Sidebar */
-
-.sidebar {
-  display: flex;
-  flex-direction: column;
-  width: 16rem;
-  flex-shrink: 0;
-  border-right: 1px solid #ddd;
-  background: #fafafa;
+.editor {
+  height: 100%;
 }
 
-.sidebar-header {
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+/* Bottom status bar (lives in the editor's panel row, next to the vim status). */
+
+.status-bar {
+  display: flex;
+  flex: 3;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+.file-name {
+  color: #555;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status {
+  color: #2a7a2a;
+  white-space: nowrap;
+}
+
+.status[data-kind='error'] {
+  color: #b00020;
+}
+
+.actions {
+  display: flex;
+  gap: 0.25rem;
+  margin-left: auto;
+}
+
+/* File browser modal */
+
+.file-browser {
+  width: min(32rem, 90vw);
+  max-height: 70vh;
+  padding: 0;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  box-shadow: 0 10px 40px rgb(0 0 0 / 20%);
+}
+
+.file-browser[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.file-browser::backdrop {
+  background: rgb(0 0 0 / 25%);
+}
+
+.file-browser-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -36,10 +91,9 @@ body {
 }
 
 .file-tree {
-  flex: 1;
   overflow: auto;
-  padding: 0.5rem 0;
-  font-size: 0.9rem;
+  padding: 0.5rem 0.5rem 0.75rem 0;
+  font-size: 0.95rem;
 }
 
 .file-tree ul {
@@ -57,20 +111,20 @@ body {
 .file-entry {
   display: block;
   width: 100%;
-  padding: 0.15rem 0.5rem;
+  padding: 0.2rem 0.5rem;
   border: none;
   border-radius: 4px;
   background: none;
-  font: inherit;
   text-align: left;
-  cursor: pointer;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.file-entry:hover {
+.file-entry:hover,
+.file-entry:focus-visible {
   background: #eee;
+  outline: none;
 }
 
 .file-entry[aria-current='true'] {
@@ -81,51 +135,4 @@ body {
 .file-tree .empty {
   padding: 0 1rem;
   color: #777;
-}
-
-/* Workspace */
-
-.workspace {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 1rem;
-  border-bottom: 1px solid #ddd;
-}
-
-.file-name {
-  color: #555;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.status {
-  margin-left: auto;
-  font-size: 0.85rem;
-  color: #2a7a2a;
-  white-space: nowrap;
-}
-
-.status[data-kind='error'] {
-  color: #b00020;
-}
-
-main {
-  flex: 1;
-  display: flex;
-  min-height: 0;
-}
-
-.editor {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
 }

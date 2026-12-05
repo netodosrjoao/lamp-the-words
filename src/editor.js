@@ -3,7 +3,7 @@
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
 import { EditorState } from '@codemirror/state';
-import { drawSelection, EditorView, keymap } from '@codemirror/view';
+import { drawSelection, EditorView, keymap, showPanel } from '@codemirror/view';
 import { Vim, vim } from '@replit/codemirror-vim';
 import { livePreview } from './live-preview.js';
 
@@ -21,7 +21,12 @@ const theme = EditorView.theme({
     fontSize: '1.125rem',
     lineHeight: '1.7',
   },
-  '.cm-content': { padding: '1.5rem', maxWidth: '48rem' },
+  // Scroller spans the whole width (wheel works in the margins); the text
+  // column is centered and capped.
+  '.cm-content': { padding: '3rem 1.5rem', maxWidth: '70ch', margin: '0 auto' },
+  // The vim status panel and the app status bar share one bottom row.
+  '.cm-panels-bottom': { display: 'flex', alignItems: 'center' },
+  '.cm-panels-bottom .cm-vim-panel': { flex: '1', minWidth: '0' },
 });
 
 /**
@@ -33,9 +38,10 @@ const theme = EditorView.theme({
 
 /**
  * @param {HTMLElement} parent
- * @param {{ onChange: () => void, commands: ExCommands }} options
+ * @param {{ onChange: () => void, commands: ExCommands, statusBar: HTMLElement }} options
+ *   `statusBar` is shown next to the vim status, in the editor's bottom panel row.
  */
-export function createEditor(parent, { onChange, commands }) {
+export function createEditor(parent, { onChange, commands, statusBar }) {
   Vim.defineEx('write', 'w', () => commands.write());
   Vim.defineEx('wq', 'wq', () => commands.write());
   Vim.defineEx('quit', 'q', () => commands.quit());
@@ -44,6 +50,7 @@ export function createEditor(parent, { onChange, commands }) {
   const extensions = [
     // vim must come before other keymaps so it sees keys first.
     vim({ status: true }),
+    showPanel.of(() => ({ dom: statusBar })),
     history(),
     drawSelection(),
     EditorView.lineWrapping,
